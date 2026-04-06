@@ -1,4 +1,4 @@
-# 🎨 Mini S3 Dashboard (Frontend)
+# 🎨 Mini S3 Distributed Storage (Frontend)
 
 ## 🧠 Overview
 
@@ -31,6 +31,11 @@ It provides:
 - TypeScript
 - Tailwind CSS
 - Axios
+
+---
+
+## Backend Repo
+https://github.com/chetanmalviya18/mini-s3-distributed-storage
 
 ---
 
