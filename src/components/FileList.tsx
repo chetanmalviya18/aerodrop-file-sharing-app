@@ -82,8 +82,18 @@ export default function FileList() {
 
               {/* Stats */}
               <div className="flex gap-4 text-sm text-gray-600 mb-3">
-                <span>Size: <span className="font-medium text-gray-800">{(file.size / 1024 / 1024).toFixed(2)} MB</span></span>
-                <span>Chunks: <span className="font-medium text-gray-800">{file.chunks.length}</span></span>
+                <span>
+                  Size:{" "}
+                  <span className="font-medium text-gray-800">
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </span>
+                </span>
+                <span>
+                  Chunks:{" "}
+                  <span className="font-medium text-gray-800">
+                    {file.chunks.length}
+                  </span>
+                </span>
               </div>
 
               {/* Chunk Mapping */}

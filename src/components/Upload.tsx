@@ -7,6 +7,8 @@ export default function Upload() {
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [processing, setProcessing] = useState(false);
+  const [link, setLink] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const handleUpload = async () => {
     if (!file) return;
@@ -18,13 +20,18 @@ export default function Upload() {
       setLoading(true);
       setProcessing(false);
 
-      await axios.post("http://localhost:2000/api/files/upload", form, {
-        onUploadProgress: (e) => {
-          const percent = Math.round((e.loaded * 100) / (e.total || 1));
-          setProgress(percent);
+      const res = await axios.post(
+        "http://localhost:2000/api/files/upload",
+        form,
+        {
+          onUploadProgress: (e) => {
+            const percent = Math.round((e.loaded * 100) / (e.total || 1));
+            setProgress(percent);
+          },
         },
-      });
+      );
 
+      setLink(res.data.link);
       setProcessing(true);
 
       alert("Uploaded successfully!");
@@ -66,6 +73,34 @@ export default function Upload() {
       >
         {loading ? "Uploading..." : "Upload"}
       </button>
+      {link && (
+        <div className="mt-4 p-4 bg-green-100 rounded-xl">
+          <p className="text-sm mb-2 font-medium text-gray-700">Share this link:</p>
+
+          <div className="flex gap-2">
+            <input
+              value={link}
+              readOnly
+              className="flex-1 p-2 border border-gray-300 rounded-lg bg-white text-sm"
+            />
+
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(link);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              className={`px-4 py-2 rounded-lg font-medium transition ${
+                copied
+                  ? "bg-green-600 text-white"
+                  : "bg-blue-600 text-white hover:bg-blue-700"
+              }`}
+            >
+              {copied ? "✓ Copied" : "Copy"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Progress Bar */}
       {loading && (
