@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useState } from "react";
-import axios from "axios";
 import api, { API_BASE_URL } from "../config/api";
 
 const getColor = (node: string) => {
