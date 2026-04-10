@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../config/api";
 
 export default function LiveLogs() {
   const [logs, setLogs] = useState<any[]>([]);
@@ -15,7 +15,7 @@ export default function LiveLogs() {
   }, []);
 
   const fetchLogs = async () => {
-    const res = await axios.get("http://localhost:2000/api/logs");
+    const res = await api.get("/logs");
     setLogs(res.data.reverse());
   };
 

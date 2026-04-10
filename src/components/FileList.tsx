@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useState } from "react";
 import axios from "axios";
+import api, { API_BASE_URL } from "../config/api";
 
 const getColor = (node: string) => {
   if (!node) return "bg-gray-400";
@@ -39,12 +40,12 @@ export default function FileList() {
   }, []);
 
   const fetchFiles = async () => {
-    const res = await axios.get("http://localhost:2000/api/files");
+    const res = await api.get("/files");
     setFiles(res.data);
   };
 
   const download = (id: string) => {
-    window.open(`http://localhost:2000/api/files/download/${id}`);
+    window.open(`${API_BASE_URL}/files/download/${id}`);
   };
 
   const toggle = (fileId: string) => {

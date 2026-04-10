@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import axios from "axios";
 import { useState } from "react";
+import api from "../config/api";
 
 export default function Upload() {
   const [file, setFile] = useState<File | null>(null);
@@ -20,16 +20,12 @@ export default function Upload() {
       setLoading(true);
       setProcessing(false);
 
-      const res = await axios.post(
-        "http://localhost:2000/api/files/upload",
-        form,
-        {
-          onUploadProgress: (e) => {
-            const percent = Math.round((e.loaded * 100) / (e.total || 1));
-            setProgress(percent);
-          },
+      const res = await api.post("/files/upload", form, {
+        onUploadProgress: (e) => {
+          const percent = Math.round((e.loaded * 100) / (e.total || 1));
+          setProgress(percent);
         },
-      );
+      });
 
       setLink(res.data.link);
       setProcessing(true);
@@ -75,7 +71,9 @@ export default function Upload() {
       </button>
       {link && (
         <div className="mt-4 p-4 bg-green-100 rounded-xl">
-          <p className="text-sm mb-2 font-medium text-gray-700">Share this link:</p>
+          <p className="text-sm mb-2 font-medium text-gray-700">
+            Share this link:
+          </p>
 
           <div className="flex gap-2">
             <input

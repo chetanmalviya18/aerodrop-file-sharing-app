@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 
 const nodes = [
-  { name: "Node1", url: "http://localhost:4001" },
-  { name: "Node2", url: "http://localhost:4002" },
-  { name: "Node3", url: "http://localhost:4003" },
+  { name: "Node1", url: import.meta.env.VITE_NODE1_URL },
+  { name: "Node2", url: import.meta.env.VITE_NODE2_URL },
+  { name: "Node3", url: import.meta.env.VITE_NODE3_URL },
 ];
 
 export default function NodeStatus() {

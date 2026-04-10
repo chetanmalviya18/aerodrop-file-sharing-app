@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useState } from "react";
+import { API_BASE_URL } from "../config/api";
 
 export default function FileDownload() {
   const { id } = useParams();
@@ -10,7 +11,7 @@ export default function FileDownload() {
 
     try {
       setDownloading(true);
-      window.open(`http://localhost:2000/api/files/download/${id}`);
+      window.open(`${API_BASE_URL}/files/download/${id}`);
     } catch (err) {
       alert("Download failed");
     } finally {

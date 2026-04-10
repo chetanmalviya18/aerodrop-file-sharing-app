@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../config/api";
 
 export default function DashboardStats() {
   const [stats, setStats] = useState({
@@ -14,7 +14,7 @@ export default function DashboardStats() {
   }, []);
 
   const fetchStats = async () => {
-    const res = await axios.get("http://localhost:2000/api/files");
+    const res = await api.get("/files");
 
     const files = res.data;
     const totalFiles = files.length;
