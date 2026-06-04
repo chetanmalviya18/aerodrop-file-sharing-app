@@ -31,7 +31,7 @@ services:
     environment:
       PORT: 4000
     volumes:
-      - ./data/node1:/app/src/storage
+      - ./data/node1:/app/storage
 
   storage2:
     build: ./storage-node
@@ -41,7 +41,7 @@ services:
     environment:
       PORT: 4000
     volumes:
-      - ./data/node2:/app/src/storage
+      - ./data/node2:/app/storage
 
   storage3:
     build: ./storage-node
@@ -51,4 +51,4 @@ services:
     environment:
       PORT: 4000
     volumes:
-      - ./data/node3:/app/src/storage
+      - ./data/node3:/app/storage

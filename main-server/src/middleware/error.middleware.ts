@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { AppError } from "../utils/AppError";
+import { AppError } from "../errors/errors";
 
 export const globalErrorHandler = (
   err: any,
@@ -7,7 +7,12 @@ export const globalErrorHandler = (
   res: Response,
   next: NextFunction,
 ) => {
-  req.log.error("ERROR 💥:", err);
+  // Use pino-http or logger if available
+  if (req.log) {
+    req.log.error(err, "ERROR 💥");
+  } else {
+    console.error("ERROR 💥:", err);
+  }
 
   // Multer Error
   if (err.name === "MulterError") {
@@ -28,6 +33,6 @@ export const globalErrorHandler = (
   // Unknown Error
   return res.status(500).json({
     status: "error",
-    message: "Something went wrong",
+    message: err.message || "Something went wrong",
   });
 };

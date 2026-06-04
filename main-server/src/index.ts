@@ -1,38 +1,27 @@
-import express from "express";
-import cors from "cors";
-import { fork } from "child_process";
 import path from "path";
-import fileRoutes from "./routes/file.routes";
-import { httpLogger } from "./middleware/logger.middleware";
-import { globalErrorHandler } from "./middleware/error.middleware";
+import { fork } from "child_process";
+import { app } from "./app";
+import { env } from "./config/env";
 import { logger } from "./utils/logger";
-
-// --- Main Application Setup ---
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(cors());
-app.use(express.json());
-app.use(httpLogger);
-
-// Setup routes
-app.use("/api/files", fileRoutes);
 
 // --- Worker Initialization Function ---
 function startWorkers() {
   const isTsNode = __filename.endsWith(".ts");
-
   const workerFile = isTsNode ? "cleanup.worker.ts" : "cleanup.worker.js";
   const workerPath = path.join(__dirname, "workers", workerFile);
 
-  const worker = fork(workerPath);
+  logger.info(`[MainApp] Locating worker file at: ${workerPath}`);
+
+  const worker = fork(workerPath, [], {
+    execArgv: process.execArgv,
+  });
 
   worker.on("online", () => {
     logger.info("[MainApp] Cleanup worker is online.");
   });
 
   worker.on("exit", (code) => {
-    logger.info(`[MainApp] Cleanup worker exited with code ${code}.`);
+    logger.warn(`[MainApp] Cleanup worker exited with code ${code}.`);
   });
 
   worker.on("error", (error) => {
@@ -40,9 +29,8 @@ function startWorkers() {
   });
 }
 
-app.listen(PORT, () => {
-  logger.info(`[MainApp] Server is running on http://localhost:${PORT}`);
+// Start HTTP Server
+app.listen(env.PORT, () => {
+  logger.info(`[MainApp] Server is running on http://localhost:${env.PORT}`);
   startWorkers();
 });
-
-app.use(globalErrorHandler);
