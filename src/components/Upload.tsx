@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import axios from "axios";
+import axios, { type AxiosProgressEvent } from "axios";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { API_BASE_URL } from "../config/api";
 
 export default function Upload() {
   const [file, setFile] = useState<File | null>(null);
@@ -20,10 +21,12 @@ export default function Upload() {
       setLoading(true);
 
       const res = await axios.post(
-        "http://localhost:2000/api/files/upload",
+        `${API_BASE_URL}/files/upload`,
         form,
         {
-          onUploadProgress: (e) => {
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
+          onUploadProgress: (e: AxiosProgressEvent) => {
             const percent = Math.round((e.loaded * 100) / (e.total || 1));
             setProgress(percent);
           },
@@ -243,7 +246,7 @@ export default function Upload() {
                     {loading ? (
                       <div className="flex items-center gap-2">
                         <svg
-                          className="animate-spin h-5 w-5 text-white"
+                          className="animate-spin h-5 w-5 text-black"
                           fill="none"
                           viewBox="0 0 24 24"
                         >
@@ -261,7 +264,7 @@ export default function Upload() {
                             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                           ></path>
                         </svg>
-                        <span className="text-white">
+                        <span className="text-black">
                           Transferring {progress}%
                         </span>
                       </div>

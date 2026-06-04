@@ -107,7 +107,7 @@ export default function FileList() {
 
                     {/* Nodes */}
                     <div className="flex gap-2">
-                      {chunk.node?.map((node: string, i: number) => (
+                      {(Array.isArray(chunk.node) ? chunk.node : [chunk.node]).filter(Boolean).map((node: string, i: number) => (
                         <div
                           key={i}
                           className={`${getColor(node)} text-white px-2 py-1 rounded text-xs`}

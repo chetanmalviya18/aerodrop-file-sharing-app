@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion"; // 🔥 Imported Framer Motion
+import { API_BASE_URL } from "../config/api";
 
 export default function FileDownload() {
   const { id } = useParams();
@@ -19,7 +20,7 @@ export default function FileDownload() {
     const checkFileStatus = async () => {
       try {
         const res = await axios.get(
-          `http://localhost:2000/api/files/metadata/${id}`,
+          `${API_BASE_URL}/files/metadata/${id}`,
         );
 
         setFileInfo({
@@ -46,7 +47,7 @@ export default function FileDownload() {
     if (!id) return;
     try {
       setDownloading(true);
-      window.open(`http://localhost:2000/api/files/download/${id}`);
+      window.open(`${API_BASE_URL}/files/download/${id}`);
       toast.success("Download started securely!");
     } catch (err) {
       toast.error("Download failed to initialize.");
