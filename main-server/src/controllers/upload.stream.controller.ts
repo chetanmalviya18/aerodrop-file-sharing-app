@@ -57,9 +57,21 @@ export const uploadStreamController = (req: Request, res: Response) => {
 
       buffer = Buffer.concat([buffer, data]);
 
-      processChunks().finally(() => {
-        file.resume();
-      });
+      processChunks()
+        .catch((err) => {
+          logger.error(err, "Stream processing failed");
+          file.destroy(err);
+          if (!res.headersSent) {
+            res
+              .status(500)
+              .json({ message: "Upload failed during processing" });
+          }
+        })
+        .finally(() => {
+          if (!file.destroyed) {
+            file.resume();
+          }
+        });
     });
 
     file.on("end", async () => {

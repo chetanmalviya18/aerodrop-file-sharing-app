@@ -3,7 +3,6 @@ import cors from "cors";
 import { fork } from "child_process";
 import path from "path";
 import fileRoutes from "./routes/file.routes";
-import logRoutes from "./routes/log.routes";
 import { httpLogger } from "./middleware/logger.middleware";
 import { globalErrorHandler } from "./middleware/error.middleware";
 import { logger } from "./utils/logger";
@@ -18,16 +17,14 @@ app.use(httpLogger);
 
 // Setup routes
 app.use("/api/files", fileRoutes);
-app.use("/api/logs", logRoutes);
 
 // --- Worker Initialization Function ---
 function startWorkers() {
-  const isDevelopment = process.env.NODE_ENV === "development";
+  const isTsNode = __filename.endsWith(".ts");
 
-  const workerFile = isDevelopment ? "cleanup.worker.ts" : "cleanup.worker.js";
+  const workerFile = isTsNode ? "cleanup.worker.ts" : "cleanup.worker.js";
   const workerPath = path.join(__dirname, "workers", workerFile);
 
-  // logger.info(`[MainApp] Forking worker from path: ${workerPath}`);
   const worker = fork(workerPath);
 
   worker.on("online", () => {

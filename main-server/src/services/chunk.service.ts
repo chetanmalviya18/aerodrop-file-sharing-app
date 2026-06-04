@@ -3,7 +3,6 @@ import path from "path";
 import { getNextNode } from "../config/loadBalancer";
 import FormData from "form-data";
 import axios from "axios";
-import { addLog } from "../utils/logger";
 
 const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
 
@@ -31,7 +30,7 @@ export const splitFileIntoChunks = async (
       const chunkPromise = (async () => {
         try {
           console.log(`📦 Starting chunk ${chunkIdx} upload`);
-          addLog(`📦 Processing chunk ${chunkIdx}`);
+
           const chunkFileName = `${fileId}_chunk_${chunkIdx}`;
           const chunkPath = path.join("uploads/chunks", chunkFileName);
 
@@ -59,7 +58,6 @@ export const splitFileIntoChunks = async (
 
           console.log(`✅ Chunk ${chunkIdx} complete`);
           const nodeUrls = result.map((r) => r.node).join(", ");
-          addLog(`🎯 Chunk ${chunkIdx} replicated to ${nodeUrls}`);
         } catch (err) {
           console.error(`❌ Chunk ${chunkIdx} failed:`, err);
           throw err;
@@ -103,18 +101,17 @@ export const getChunkStream = async (chunk: any) => {
 
   try {
     console.log(`Trying node: ${nodeUrl}`);
-    addLog(`Trying node → ${nodeUrl}`);
 
     const response = await axios.get(`${nodeUrl}/storage/chunk/${chunk.path}`, {
       responseType: "stream",
     });
 
     console.log(`Success from: ${nodeUrl}`);
-    addLog(`✅ Chunk fetched from ${nodeUrl}`);
+
     return response.data;
   } catch (err: any) {
     console.error(`Failed to fetch from ${nodeUrl}:`, err.message);
-    addLog(`❌ Failed to fetch chunk from ${nodeUrl}`);
+
     throw new Error(`Failed to fetch chunk from ${nodeUrl}: ${err.message}`);
   }
 };
@@ -129,7 +126,6 @@ export const uploadChunkToNode = async (
   for (const node of nodes) {
     try {
       console.log(`Uploading to ${node}`);
-      addLog(`Uploading chunk → ${node}`);
 
       const form = new FormData();
       form.append("chunk", fs.createReadStream(chunkPath));
@@ -144,14 +140,11 @@ export const uploadChunkToNode = async (
         filename: response.data.file,
       });
 
-      addLog(`✅ Stored chunk in ${node}`);
-
       if (uploadResults.length >= replicationFactor) {
         break;
       }
     } catch (err: any) {
       console.error(`Failed to upload to ${node}:`, err.message);
-      addLog(`❌ Failed upload → ${node}`);
     }
   }
 
