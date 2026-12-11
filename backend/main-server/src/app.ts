@@ -1,19 +1,46 @@
-import express from "express";
+import express, { Express } from "express";
 import cors from "cors";
-import { httpLogger } from "./presentation/middleware/logger.middleware";
+import { IRoomRegistry } from "./application/ports/room-registry.port";
+import { IceConfigService } from "./application/services/iceConfig.service";
+import { SystemController } from "./presentation/controllers/system.controller";
 import { globalErrorHandler } from "./presentation/middleware/error.middleware";
-import apiRouter from "./presentation/routes";
+import { httpLogger } from "./presentation/middleware/logger.middleware";
+import { createApiRouter } from "./presentation/routes";
 
-const app = express();
+export interface AppDependencies {
+  roomRegistry: IRoomRegistry;
+  iceConfigService: IceConfigService;
+  frontendUrl: string;
+}
 
-app.use(cors());
-app.use(express.json());
-app.use(httpLogger);
+export function createApp(deps: AppDependencies): Express {
+  const app = express();
 
-// Setup aggregated API routes
-app.use("/api", apiRouter);
+  const allowedOrigins = deps.frontendUrl
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
-// Global Error Handler
-app.use(globalErrorHandler);
+  app.use(
+    cors({
+      origin:
+        allowedOrigins.length === 0
+          ? "*"
+          : allowedOrigins.length === 1
+            ? allowedOrigins[0]
+            : allowedOrigins,
+    }),
+  );
+  app.use(express.json());
+  app.use(httpLogger);
 
-export { app };
+  const systemController = new SystemController(
+    deps.roomRegistry,
+    deps.iceConfigService,
+  );
+  app.use("/api", createApiRouter(systemController));
+
+  app.use(globalErrorHandler);
+
+  return app;
+}

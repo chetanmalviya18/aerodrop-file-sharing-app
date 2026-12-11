@@ -27,7 +27,7 @@
   - **Details:** Create `src/services/iceConfig.service.ts` to parse `STUN_URLS` / `TURN_URLS`, generate time-limited HMAC-SHA1 `coturn` credentials when `TURN_SECRET` is configured (or fallback to static env credentials), and return `{ iceServers, maxFileSizeBytes }`. Add unit tests in `src/services/__tests__/iceConfig.service.test.ts`.
   - **Verification:** `npm test` passes all `IceConfigService` tests.
 
-- [ ] [TASK-1.5] Implement `SignalingServer` (`/ws`), HTTP API controllers/routes, and WebSocket integration tests
+- [x] [TASK-1.5] Implement `SignalingServer` (`/ws`), HTTP API controllers/routes, and WebSocket integration tests
   - **Details:** Create `src/infrastructure/ws/signaling.server.ts` (WebSocketServer attached to `http.Server` on `/ws`, 64 KB frame limit, heartbeat ping/pong, SDP/ICE routing), `src/presentation/controllers/system.controller.ts`, `src/presentation/routes/system.routes.ts` (`/api/health`, `/api/ice-config`, `/api/rooms/stats`), update `src/app.ts` (CORS configured with `FRONTEND_URL`), `src/presentation/routes/index.ts`, and `src/index.ts`. Add integration tests in `tests/integration/signaling.server.test.ts`.
   - **Verification:** `npm test` and `npm run build` pass in `backend/main-server`.
 
