@@ -19,7 +19,7 @@
   - **Details:** Create `src/domain/constants.ts` (`MAX_FILE_SIZE_BYTES = 1_073_741_824`, `MAX_PEERS_PER_ROOM = 2`, `MAX_SIGNALING_PAYLOAD_BYTES = 65_536`), `src/domain/room.types.ts`, `src/domain/signaling.types.ts`, and update `src/config/env.ts` + `backend/main-server/.env.example` for `PORT`, `FRONTEND_URL`, `STUN_URLS`, `TURN_URLS`, `TURN_SECRET`, `TURN_TTL_SECONDS`, and `ROOM_IDLE_TTL_MS`.
   - **Verification:** `npx tsc --noEmit` passes in `backend/main-server`.
 
-- [ ] [TASK-1.3] Implement `RoomService` with unit tests
+- [x] [TASK-1.3] Implement `RoomService` with unit tests
   - **Details:** Create `src/services/room.service.ts` supporting `createRoom`, collision-free 6-char pairing code generation, `joinRoom` by `roomId` or `code` with `ROOM_FULL` / `ROOM_NOT_FOUND` guards, `leaveRoom` / disconnect cleanup, idle TTL sweep, and anonymized `getStats()` DTOs. Add unit tests in `src/services/__tests__/room.service.test.ts`.
   - **Verification:** `npm test` passes all `RoomService` tests.
 
