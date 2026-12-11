@@ -1,174 +1,109 @@
-# 🚀 Mini S3 - Distributed File Storage (Backend)
+# AeroDrop P2P Signaling Server (Backend)
 
-## 🧠 Overview
+## Overview
 
-This backend system implements a **Distributed File Storage System** inspired by cloud platforms like AWS S3.
+**AeroDrop** is a **Direct Peer-to-Peer (P2P) File Transfer System** built on WebRTC `RTCDataChannel` and WebSocket signaling. Files stream directly between Sender and Receiver browsers without ever being uploaded to or stored on a backend server or database.
 
-It supports:
-
-- Chunk-based file upload
-- Replication for fault tolerance
-- Distributed storage nodes
-- Load balancing
-- Streaming-based file download
+- **Zero Server Storage:** File bytes travel directly peer-to-peer over DTLS-encrypted `RTCDataChannel`.
+- **1 GB Max File Size (v1):** Enforced (`1,073,741,824` bytes) across client validation and transfer metadata handshake.
+- **Far-Away NAT Traversal:** Supports configurable STUN servers and self-hosted `coturn` TURN relay with time-limited HMAC-SHA1 credentials.
+- **Ephemeral 1-to-1 Rooms:** Supports both shareable URLs (`/receive/:roomId`) and 6-character pairing codes, with a strict 2-peer room limit.
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
-Client → Main Server → Storage Nodes
+```text
+Sender Browser  <──── WebSocket (/ws: room, SDP, ICE) ────>  Signaling Server (:2000)
+Receiver Browser <────────────────────────────────────────>  (No file data or filenames)
 
-- Main Server: Handles API, chunking, replication
-- Storage Nodes: Store file chunks
-- Database: Stores metadata
-
----
-
-## ⚙️ Features
-
-- 📦 Chunking (5MB per chunk)
-- 🔁 Replication (multi-node storage)
-- ⚖️ Load balancing (round-robin)
-- 🛡️ Fault tolerance (node failure handling)
-- ⚡ Streaming download
-- 📊 Live logs support
-
----
-
-## 🧪 Tech Stack
-
-- Node.js
-- TypeScript
-- Express.js
-- PostgreSQL
-- Prisma ORM
-- Docker
-
----
-
-## Frontend Repo
-
-https://github.com/chetanmalviya18/mini-s3-distributed-storage-frontend
-
-## 📁 Project Structure
-
-```
-main-server/
-storage-node/
-docker-compose.yml
+Sender Browser  <──── WebRTC RTCDataChannel (DTLS) ───────>  Receiver Browser
+                     (Direct via STUN or Relayed via coturn :3478)
 ```
 
 ---
 
-## 🐳 Running with Docker
+## Tech Stack
 
-Before starting, ensure you have Docker installed and running on your machine.
+- **Runtime:** Node.js + TypeScript
+- **HTTP & WebSocket:** Express 5 + `ws`
+- **Logging:** Pino + `pino-http` (with 100-entry in-memory ring buffer at `/api/logs`)
+- **NAT Traversal:** Self-hosted `coturn` (`infra/docker-compose.yml`)
+- **Testing:** Vitest
 
-### 1. Clone repo
+---
+
+## Project Structure (`backend/main-server`)
+
+```text
+src/
+├── domain/          # P2P constants (1 GB limit), room & signaling protocol types
+├── application/     # IRoomRegistry port, RoomService, IceConfigService
+├── infrastructure/  # env config, Pino logger, WebSocket SignalingServer (/ws)
+├── presentation/    # Express controllers, routes, middleware, AppError hierarchy
+├── app.ts           # Express composition root
+└── index.ts         # HTTP + WebSocket server bootstrap
+tests/
+├── unit/            # RoomService & IceConfigService tests
+└── integration/     # SignalingServer WebSocket + HTTP tests
+```
+
+---
+
+## Running with Docker (`infra/`)
+
+1. Copy the environment template and set a strong `TURN_SECRET`:
+   ```bash
+   cp infra/.env.example infra/.env
+   ```
+2. Start the signaling server and `coturn` relay from the repository root:
+   ```bash
+   docker compose -f infra/docker-compose.yml --env-file infra/.env up --build
+   ```
+   For hot-reload development:
+   ```bash
+   docker compose -f infra/docker-compose.dev.yml --env-file infra/.env up --build
+   ```
+
+### Services
+- **Signaling HTTP + WS Server:** `http://localhost:2000` (`ws://localhost:2000/ws`)
+- **coturn STUN/TURN Server:** `localhost:3478` (UDP/TCP) + UDP relay range `49152-49200`
+
+---
+
+## Running Locally (Without Docker)
 
 ```bash
-git clone <repo-url>
-cd project
+cd backend/main-server
+cp .env.example .env
+npm install
+npm run dev
 ```
 
----
-
-### 2. Start system
-
+Run tests and production build:
 ```bash
-docker compose up --build
+npm test
+npm run build
 ```
 
 ---
 
-### 3. Services
+## API & WebSocket Endpoints
 
-- Main Server → http://localhost:2000
-- Storage Nodes → ports 4001, 4002, 4003
-- PostgreSQL → port 5432
+### HTTP Endpoints (`/api`)
+- `GET /api/health` — Signaling server liveness check
+- `GET /api/ice-config` — Returns STUN/TURN `iceServers` (with ephemeral HMAC credentials) and `maxFileSizeBytes` (`1073741824`)
+- `GET /api/rooms/stats` — Anonymized counts and metadata of active signaling rooms
+- `GET /api/logs` — Latest 100 server log entries
 
----
+### WebSocket Signaling (`/ws`)
+- Client → Server: `create-room`, `join-room`, `offer`, `answer`, `ice-candidate`, `leave-room`
+- Server → Client: `room-created`, `room-joined`, `peer-joined`, `offer`, `answer`, `ice-candidate`, `peer-left`, `error`
 
-## 📤 API Endpoints
-
-### Upload File
-
-```
-POST /api/files/upload
-```
+A Postman collection is included at `backend/aerodrop_postman_collection.json`.
 
 ---
 
-### Get Files
-
-```
-GET /api/files
-```
-
----
-
-### Download File
-
-```
-GET /api/files/download/:id
-```
-
----
-
-### Logs
-
-```
-GET /api/logs
-```
-
----
-
-## 🔁 Workflow
-
-### Upload
-
-1. Receive file
-2. Split into chunks
-3. Distribute chunks across nodes
-4. Replicate chunks
-5. Save metadata in DB
-
----
-
-### Download
-
-1. Fetch chunk metadata
-2. Retrieve chunks from nodes
-3. Failover if node fails
-4. Stream combined file
-
----
-
-## 🛡️ Fault Tolerance
-
-- Each chunk stored in multiple nodes
-- If one node fails, system uses replica
-- Ensures high availability
-
----
-
-## 🧠 Key Concepts
-
-- Chunking
-- Replication
-- Load balancing
-- Distributed systems
-
----
-
-## 🎯 Future Improvements
-
-- WebSocket-based real-time logs
-- Auto-scaling nodes
-- Authentication
-
----
-
-## 👨‍💻 Author
+## Author
 
 Chetan Malviya

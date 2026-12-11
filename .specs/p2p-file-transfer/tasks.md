@@ -75,6 +75,6 @@
 
 ## Phase 5: Documentation & Full Verification
 
-- [ ] [TASK-5.1] Update `backend/README.md` and `frontend/README.md` for P2P architecture and run full verification suite
+- [x] [TASK-5.1] Update `backend/README.md` and `frontend/README.md` for P2P architecture and run full verification suite
   - **Details:** Update both READMEs to document Pure P2P WebRTC architecture, 1 GB limit, `coturn` NAT traversal setup, and new signaling/HTTP endpoints; run full `npm test` and `npm run build` in `backend/main-server` and `npm test`, `npm run lint`, and `npm run build` in `frontend`.
   - **Verification:** All backend and frontend tests, lint, and production builds pass with zero errors.

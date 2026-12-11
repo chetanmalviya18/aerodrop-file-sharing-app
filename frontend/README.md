@@ -1,163 +1,71 @@
-# 🎨 Mini S3 Distributed Storage (Frontend)
+# AeroDrop P2P File Transfer (Frontend)
 
-## 🧠 Overview
+## Overview
 
-This is the frontend dashboard for the **Distributed File Storage System (Mini S3)**.
+The React + TypeScript frontend for **AeroDrop**, enabling direct browser-to-browser file transfers up to **1 GB** across any distance with zero intermediate cloud or server storage.
 
-It provides:
-
-- File upload interface
-- File listing and download
-- Chunk visualization
-- Node health monitoring
-- Live system logs
+- **Direct P2P Streaming:** Uses `WebRTC RTCDataChannel` with `64 KB` slicing and `bufferedAmountLowThreshold` backpressure.
+- **Direct-to-Disk Receiving:** Streams incoming chunks directly to disk via the File System Access API (`showSaveFilePicker`) when supported, with a `Blob` download fallback.
+- **Remote Pairing:** Shareable `/receive/:roomId` links and 6-character pairing codes (`/`, `/receive/:id`, `/file/:id`).
+- **Real-Time Telemetry (`/admin-1822`):** Displays active anonymized signaling rooms, STUN/TURN ICE status, and live signaling logs.
 
 ---
 
-## ⚙️ Features
+## Tech Stack
 
-- 📤 File upload with progress bar
-- 📂 File list with download
-- 📊 Dashboard stats (files, chunks)
-- ⚡ Live node health (UP/DOWN)
-- 📦 Chunk-to-node visualization
-- 🔄 Live logs display
+- React 19 + TypeScript
+- Vite 8 + Tailwind CSS v4
+- Framer Motion + React Router DOM v7
+- Axios + Vitest
 
 ---
 
-## 🧪 Tech Stack
+## Project Structure
 
-- React (Vite)
-- TypeScript
-- Tailwind CSS
-- Axios
-
----
-
-## Backend Repo
-https://github.com/chetanmalviya18/mini-s3-distributed-storage
-
----
-
-## 📁 Project Structure
-
-```
+```text
 src/
-  components/
-    Upload.tsx
-    FileList.tsx
-    NodeStatus.tsx
-    DashboardStats.tsx
-    LiveLogs.tsx
+├── app/                     # Router setup (App.tsx)
+├── pages/                   # SenderPage (/), ReceiverPage (/receive/:id), AdminPage (/admin-1822)
+├── features/
+│   ├── transfer/
+│   │   ├── domain/          # 1 GB limits, framing types, filename sanitization
+│   │   ├── infrastructure/  # SignalingClient, PeerTransferEngine, FileWriterAdapter
+│   │   ├── hooks/           # usePeerSender, usePeerReceiver
+│   │   └── components/      # FileDropzone, PairingCard, TransferProgress, ConnectionBadge
+│   └── admin/               # DashboardStats, SignalingStatus, ActiveRoomsList, LiveLogs
+└── shared/                  # API config, BrandHeader, byte/speed/ETA formatters
+tests/
+└── unit/                    # protocol, SignalingClient, and PeerTransferEngine tests
 ```
 
 ---
 
-## 🚀 Run Locally
+## Running Locally
 
-### 1. Install dependencies
+1. Install dependencies:
+   ```bash
+   cd frontend
+   cp .env.example .env
+   npm install
+   ```
+2. Start the development server (ensure the signaling backend is running at `http://localhost:2000`):
+   ```bash
+   npm run dev
+   ```
+3. Open `http://localhost:5173`.
+
+---
+
+## Verification Commands
 
 ```bash
-npm install
+npm test      # Vitest unit tests
+npm run lint  # ESLint
+npm run build # TypeScript check + Vite production bundle
 ```
 
 ---
 
-### 2. Start app
-
-```bash
-npm run dev
-```
-
----
-
-### 3. Open
-
-```
-http://localhost:5173
-```
-
----
-
-## 🔗 Backend Requirement
-
-Make sure backend is running:
-
-```
-http://localhost:2000
-```
-
----
-
-## 📊 Dashboard Sections
-
-### 1. Stats
-
-- Total files
-- Total chunks
-- Replication factor
-
----
-
-### 2. Node Status
-
-- Shows UP/DOWN nodes
-- Real-time health check
-
----
-
-### 3. Upload
-
-- File selection
-- Upload progress
-
----
-
-### 4. Files
-
-- File list
-- Download button
-- Chunk visualization
-
----
-
-### 5. Live Logs
-
-- Shows chunk upload logs
-- Node interactions
-- Errors
-
----
-
-## 📦 Chunk Visualization
-
-Displays:
-
-```
-Chunk 0 → Node1, Node2
-Chunk 1 → Node2, Node3
-```
-
----
-
-## 🧠 Purpose
-
-Helps visualize:
-
-- Distributed storage
-- Data replication
-- Fault tolerance
-
----
-
-## 🎯 Future Improvements
-
-- Real-time updates using WebSockets
-- Graph analytics
-- Authentication
-
----
-
-## 👨‍💻 Author
+## Author
 
 Chetan Malviya
