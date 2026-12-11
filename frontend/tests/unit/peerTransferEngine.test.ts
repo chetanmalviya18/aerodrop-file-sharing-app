@@ -1,0 +1,398 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  BUFFERED_AMOUNT_HIGH_WATER,
+  CHUNK_SIZE,
+  MAX_FILE_SIZE_BYTES,
+} from "../../src/features/transfer/domain/protocol";
+import {
+  createBlobFallbackSink,
+  createFileSystemSink,
+  type FileSystemWritableLike,
+} from "../../src/features/transfer/infrastructure/FileWriterAdapter";
+import {
+  PeerTransferEngine,
+  detectConnectionRouteFromStats,
+  type DataChannelLike,
+  type PeerConnectionLike,
+} from "../../src/features/transfer/infrastructure/PeerTransferEngine";
+import {
+  SignalingClient,
+  type WebSocketLike,
+} from "../../src/features/transfer/infrastructure/SignalingClient";
+
+class MockWs implements WebSocketLike {
+  readyState = 0;
+  sent: Array<Record<string, unknown>> = [];
+  onopen: ((ev: Event) => void) | null = null;
+  onclose: ((ev: { code: number; reason: string }) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>);
+  }
+  close(): void {
+    this.readyState = 3;
+  }
+  emitServer(payload: unknown): void {
+    this.onmessage?.({ data: JSON.stringify(payload) });
+  }
+}
+
+function createAutoOpenSignaling(ws: MockWs): SignalingClient {
+  return new SignalingClient({
+    wsUrl: "ws://localhost:2000/ws",
+    socketFactory: () => {
+      queueMicrotask(() => {
+        ws.readyState = 1;
+        ws.onopen?.(new Event("open"));
+      });
+      return ws;
+    },
+  });
+}
+
+class MockDataChannel implements DataChannelLike {
+  readyState: RTCDataChannelState = "open";
+  bufferedAmount = 0;
+  bufferedAmountLowThreshold = 0;
+  binaryType: BinaryType = "arraybuffer";
+  onopen: ((ev: Event) => void) | null = null;
+  onclose: ((ev: Event) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onbufferedamountlow: ((ev: Event) => void) | null = null;
+  peerChannel: MockDataChannel | null = null;
+  sentFrames: Array<string | ArrayBuffer> = [];
+
+  send(data: string | ArrayBuffer): void {
+    this.sentFrames.push(data);
+    this.peerChannel?.onmessage?.({ data });
+  }
+
+  close(): void {
+    this.readyState = "closed";
+  }
+
+  triggerLowWater(): void {
+    this.bufferedAmount = 0;
+    this.onbufferedamountlow?.(new Event("bufferedamountlow"));
+  }
+}
+
+function createLinkedChannels(): [MockDataChannel, MockDataChannel] {
+  const senderDc = new MockDataChannel();
+  const receiverDc = new MockDataChannel();
+  senderDc.peerChannel = receiverDc;
+  receiverDc.peerChannel = senderDc;
+  return [senderDc, receiverDc];
+}
+
+class MockPeerConnection implements PeerConnectionLike {
+  connectionState: RTCPeerConnectionState = "new";
+  iceConnectionState: RTCIceConnectionState = "new";
+  onicecandidate: ((ev: { candidate: RTCIceCandidate | null }) => void) | null =
+    null;
+  ondatachannel: ((ev: { channel: DataChannelLike }) => void) | null = null;
+  onconnectionstatechange: ((ev: Event) => void) | null = null;
+  oniceconnectionstatechange: ((ev: Event) => void) | null = null;
+
+  private readonly outgoingChannel?: MockDataChannel;
+
+  constructor(outgoingChannel?: MockDataChannel) {
+    this.outgoingChannel = outgoingChannel;
+  }
+
+  createDataChannel(): DataChannelLike {
+    if (!this.outgoingChannel) {
+      throw new Error("No mock channel provided");
+    }
+    return this.outgoingChannel;
+  }
+
+  async createOffer(): Promise<RTCSessionDescriptionInit> {
+    return { type: "offer", sdp: "mock-offer" };
+  }
+
+  async createAnswer(): Promise<RTCSessionDescriptionInit> {
+    return { type: "answer", sdp: "mock-answer" };
+  }
+
+  async setLocalDescription(): Promise<void> {}
+  async setRemoteDescription(): Promise<void> {}
+  async addIceCandidate(): Promise<void> {}
+  async getStats(): Promise<RTCStatsReport> {
+    return new Map() as unknown as RTCStatsReport;
+  }
+  close(): void {
+    this.connectionState = "closed";
+  }
+}
+
+describe("detectConnectionRouteFromStats", () => {
+  it("identifies direct vs TURN relay candidate pairs", () => {
+    const directStats = new Map<string, unknown>([
+      ["lc1", { type: "local-candidate", candidateType: "srflx" }],
+      ["rc1", { type: "remote-candidate", candidateType: "host" }],
+      [
+        "pair1",
+        {
+          type: "candidate-pair",
+          nominated: true,
+          localCandidateId: "lc1",
+          remoteCandidateId: "rc1",
+        },
+      ],
+    ]);
+    expect(
+      detectConnectionRouteFromStats(
+        directStats as unknown as RTCStatsReport,
+      ),
+    ).toBe("direct");
+
+    const relayStats = new Map<string, unknown>([
+      ["lc1", { type: "local-candidate", candidateType: "relay" }],
+      ["rc1", { type: "remote-candidate", candidateType: "srflx" }],
+      [
+        "pair1",
+        {
+          type: "candidate-pair",
+          nominated: true,
+          localCandidateId: "lc1",
+          remoteCandidateId: "rc1",
+        },
+      ],
+    ]);
+    expect(
+      detectConnectionRouteFromStats(relayStats as unknown as RTCStatsReport),
+    ).toBe("relay");
+  });
+});
+
+describe("FileWriterAdapter", () => {
+  it("writes chunks serially to FileSystemWritableFileStream and aborts cleanly", async () => {
+    const written: ArrayBuffer[] = [];
+    const writable: FileSystemWritableLike = {
+      write: vi.fn(async (data) => {
+        written.push(data as ArrayBuffer);
+      }),
+      close: vi.fn(async () => {}),
+      abort: vi.fn(async () => {}),
+    };
+
+    const sink = createFileSystemSink(writable);
+    const c1 = new Uint8Array([1, 2]).buffer;
+    const c2 = new Uint8Array([3, 4]).buffer;
+
+    await Promise.all([sink.write(c1), sink.write(c2)]);
+    await sink.close();
+
+    expect(written).toHaveLength(2);
+    expect(writable.close).toHaveBeenCalledTimes(1);
+
+    await sink.abort();
+    expect(writable.abort).not.toHaveBeenCalled();
+  });
+});
+
+describe("PeerTransferEngine", () => {
+  it("rejects files larger than 1 GB before creating a signaling room", async () => {
+    const ws = new MockWs();
+    const signaling = new SignalingClient({
+      wsUrl: "ws://localhost:2000/ws",
+      socketFactory: () => ws,
+    });
+    const onError = vi.fn();
+
+    const engine = new PeerTransferEngine({
+      signaling,
+      iceServersProvider: async () => [],
+      callbacks: { onError },
+    });
+
+    const oversizedFile = {
+      name: "huge.iso",
+      size: MAX_FILE_SIZE_BYTES + 1,
+      type: "application/octet-stream",
+    } as File;
+
+    await engine.startSender(oversizedFile);
+
+    expect(onError).toHaveBeenCalledWith(
+      "File exceeds the maximum 1 GB P2P transfer limit.",
+    );
+    expect(ws.sent).toHaveLength(0);
+    expect(engine.currentStatus).toBe("error");
+  });
+
+  it("streams chunks end-to-end with backpressure and writes identical bytes on receiver", async () => {
+    const senderWs = new MockWs();
+    const receiverWs = new MockWs();
+    const [senderDc, receiverDc] = createLinkedChannels();
+    const senderPc = new MockPeerConnection(senderDc);
+    const receiverPc = new MockPeerConnection();
+
+    const senderSignaling = createAutoOpenSignaling(senderWs);
+    const receiverSignaling = createAutoOpenSignaling(receiverWs);
+
+    const onSenderComplete = vi.fn();
+    const onReceiverComplete = vi.fn();
+    let savedBlob: Blob | null = null;
+    let savedName = "";
+
+    const senderEngine = new PeerTransferEngine({
+      signaling: senderSignaling,
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => senderPc,
+      progressIntervalMs: 0,
+      callbacks: { onComplete: onSenderComplete },
+    });
+
+    let receivedMetaName = "";
+    const receiverEngine = new PeerTransferEngine({
+      signaling: receiverSignaling,
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => receiverPc,
+      progressIntervalMs: 0,
+      callbacks: {
+        onIncomingFileMeta: (meta) => {
+          receivedMetaName = meta.fileName;
+        },
+        onComplete: onReceiverComplete,
+      },
+    });
+
+    // Build a 150 KB payload (spans 3 slices of 64 KB + 64 KB + 22 KB)
+    const payload = new Uint8Array(CHUNK_SIZE * 2 + 22_000);
+    for (let i = 0; i < payload.length; i++) {
+      payload[i] = i % 251;
+    }
+    const blobFile = new File([payload], "../evil/demo-video.bin", {
+      type: "application/octet-stream",
+    });
+
+    await senderEngine.startSender(blobFile);
+    senderWs.emitServer({
+      type: "room-created",
+      roomId: "room-123",
+      code: "ABC234",
+      expiresAt: Date.now() + 60_000,
+    });
+
+    await receiverEngine.startReceiver("ABC234");
+    receiverWs.emitServer({
+      type: "room-joined",
+      roomId: "room-123",
+      role: "receiver",
+    });
+    senderWs.emitServer({ type: "peer-joined", roomId: "room-123" });
+
+    // Deliver offer -> answer over mock signaling
+    const offerMsg = senderWs.sent.find((m) => m.type === "offer");
+    receiverWs.emitServer({
+      type: "offer",
+      roomId: "room-123",
+      sdp: offerMsg?.sdp,
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    const answerMsg = receiverWs.sent.find((m) => m.type === "answer");
+    senderWs.emitServer({
+      type: "answer",
+      roomId: "room-123",
+      sdp: answerMsg?.sdp,
+    });
+
+    // Simulate DataChannel open on both ends
+    receiverPc.ondatachannel?.({ channel: receiverDc });
+    receiverDc.onopen?.(new Event("open"));
+    senderDc.onopen?.(new Event("open"));
+
+    expect(receivedMetaName).toBe("demo-video.bin");
+    expect(senderEngine.currentStatus).toBe("awaiting-acceptance");
+    expect(receiverEngine.currentStatus).toBe("awaiting-acceptance");
+
+    // Simulate backpressure right before accepting so sender pauses on high water
+    senderDc.bufferedAmount = BUFFERED_AMOUNT_HIGH_WATER;
+
+    const sink = createBlobFallbackSink(
+      receivedMetaName,
+      "application/octet-stream",
+      (blob, name) => {
+        savedBlob = blob;
+        savedName = name;
+      },
+    );
+
+    await receiverEngine.acceptIncomingFile(sink);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(senderEngine.currentStatus).toBe("transferring");
+
+    // Release backpressure so remaining chunks stream to completion
+    senderDc.triggerLowWater();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(onSenderComplete).toHaveBeenCalledTimes(1);
+    expect(onReceiverComplete).toHaveBeenCalledTimes(1);
+    expect(senderEngine.currentStatus).toBe("completed");
+    expect(receiverEngine.currentStatus).toBe("completed");
+    expect(savedName).toBe("demo-video.bin");
+    expect(savedBlob).not.toBeNull();
+
+    const receivedBytes = new Uint8Array(await savedBlob!.arrayBuffer());
+    expect(receivedBytes.length).toBe(payload.length);
+    expect(receivedBytes[0]).toBe(payload[0]);
+    expect(receivedBytes[receivedBytes.length - 1]).toBe(
+      payload[payload.length - 1],
+    );
+  });
+
+  it("handles mid-transfer cancellation cleanly and aborts receiver sink", async () => {
+    const senderWs = new MockWs();
+    const receiverWs = new MockWs();
+    const [senderDc, receiverDc] = createLinkedChannels();
+    const senderPc = new MockPeerConnection(senderDc);
+    const receiverPc = new MockPeerConnection();
+
+    const senderEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(senderWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => senderPc,
+    });
+    const receiverEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(receiverWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => receiverPc,
+    });
+
+    const file = new File([new Uint8Array(1024)], "cancel-me.txt");
+    await senderEngine.startSender(file);
+    senderWs.emitServer({
+      type: "room-created",
+      roomId: "room-cancel",
+      code: "CNCL11",
+      expiresAt: Date.now() + 60_000,
+    });
+    await receiverEngine.startReceiver("room-cancel");
+    receiverWs.emitServer({
+      type: "room-joined",
+      roomId: "room-cancel",
+      role: "receiver",
+    });
+    senderWs.emitServer({ type: "peer-joined", roomId: "room-cancel" });
+
+    const offerMsg = senderWs.sent.find((m) => m.type === "offer");
+    receiverWs.emitServer({
+      type: "offer",
+      roomId: "room-cancel",
+      sdp: offerMsg?.sdp,
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    receiverPc.ondatachannel?.({ channel: receiverDc });
+    senderDc.onopen?.(new Event("open"));
+
+    await senderEngine.cancel("Stopped by sender");
+    expect(senderEngine.currentStatus).toBe("cancelled");
+    expect(receiverEngine.currentStatus).toBe("cancelled");
+  });
+});

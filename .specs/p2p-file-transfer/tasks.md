@@ -51,7 +51,7 @@
   - **Details:** Create typed WebSocket signaling client deriving `ws://` / `wss://` URL from `VITE_WS_URL` / `VITE_API_BASE_URL`, supporting `createRoom`, `joinRoom`, `sendOffer`, `sendAnswer`, `sendIceCandidate`, `leaveRoom`, and typed listener cleanup. Add unit tests in `frontend/tests/unit/signalingClient.test.ts`.
   - **Verification:** `npm test` passes all `SignalingClient` tests.
 
-- [ ] [TASK-3.3] Implement `src/features/transfer/infrastructure/PeerTransferEngine.ts` & `FileWriterAdapter.ts` with unit tests
+- [x] [TASK-3.3] Implement `src/features/transfer/infrastructure/PeerTransferEngine.ts` & `FileWriterAdapter.ts` with unit tests
   - **Details:** Create `PeerTransferEngine.ts` and `FileWriterAdapter.ts` encapsulating `RTCPeerConnection`, Sender `File.slice()` streaming with `bufferedAmountLowThreshold` (`1 MB` high / `256 KB` low), Receiver `showSaveFilePicker` serial write queue + `Blob` fallback, `pc.getStats()` Direct vs. TURN Relay detection, throttled progress/speed/ETA callbacks, and `cancel()`/`decline()` cleanup. Add mocked `RTCDataChannel` tests in `frontend/tests/unit/peerTransferEngine.test.ts`.
   - **Verification:** `npm test` passes all `PeerTransferEngine` tests.
 
