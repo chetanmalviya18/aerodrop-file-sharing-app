@@ -86,6 +86,7 @@ describe("SignalingServer & System HTTP API", () => {
       roomRegistry,
       iceConfigService,
       frontendUrl: "http://localhost:5173",
+      adminUrl: "http://localhost:5174",
     });
 
     server = http.createServer(app);
@@ -139,6 +140,21 @@ describe("SignalingServer & System HTTP API", () => {
     const logsRes = await fetch(`${baseUrl}/api/logs`);
     expect(logsRes.status).toBe(200);
     expect(Array.isArray(await logsRes.json())).toBe(true);
+
+    // Verify CORS allows both frontend and standalone admin app origins
+    const frontendCorsRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: "http://localhost:5173" },
+    });
+    expect(frontendCorsRes.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:5173",
+    );
+
+    const adminCorsRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: "http://localhost:5174" },
+    });
+    expect(adminCorsRes.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:5174",
+    );
   });
 
   it("pairs sender and receiver via code, relays SDP/ICE, blocks 3rd peer, and notifies on disconnect", async () => {

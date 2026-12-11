@@ -11,15 +11,20 @@ export interface AppDependencies {
   roomRegistry: IRoomRegistry;
   iceConfigService: IceConfigService;
   frontendUrl: string;
+  adminUrl?: string;
 }
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
 
-  const allowedOrigins = deps.frontendUrl
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const allowedOrigins = Array.from(
+    new Set(
+      [deps.frontendUrl, deps.adminUrl ?? ""]
+        .flatMap((raw) => raw.split(","))
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  );
 
   app.use(
     cors({

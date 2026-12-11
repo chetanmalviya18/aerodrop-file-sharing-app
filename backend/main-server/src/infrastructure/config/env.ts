@@ -30,6 +30,7 @@ export const env = {
   PORT: parsePositiveInt("PORT", 2000),
   NODE_ENV: process.env.NODE_ENV || "development",
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
+  ADMIN_URL: process.env.ADMIN_URL || "http://localhost:5174",
   STUN_URLS: parseCommaList(process.env.STUN_URLS, [
     "stun:stun.l.google.com:19302",
     "stun:stun1.l.google.com:19302",

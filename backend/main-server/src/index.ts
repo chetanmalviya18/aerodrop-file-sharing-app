@@ -24,6 +24,7 @@ const app = createApp({
   roomRegistry,
   iceConfigService,
   frontendUrl: env.FRONTEND_URL,
+  adminUrl: env.ADMIN_URL,
 });
 
 const server = http.createServer(app);
