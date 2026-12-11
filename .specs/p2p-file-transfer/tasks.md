@@ -43,7 +43,7 @@
 
 ## Phase 3: Frontend P2P Core Engine (`frontend/src/features/transfer/`)
 
-- [ ] [TASK-3.1] Implement `src/features/transfer/domain/protocol.ts` (`1 GB` limit, `64 KB` framing, `sanitizeFileName`) and Vitest setup (`frontend/tests/unit/`)
+- [x] [TASK-3.1] Implement `src/features/transfer/domain/protocol.ts` (`1 GB` limit, `64 KB` framing, `sanitizeFileName`) and Vitest setup (`frontend/tests/unit/`)
   - **Details:** Add `vitest` (and `jsdom` if needed) to `frontend/package.json`; create `frontend/src/features/transfer/domain/protocol.ts` defining `MAX_FILE_SIZE_BYTES` (`1,073,741,824`), `CHUNK_SIZE` (`65,536`), DataChannel control message types (`FILE_META`, `ACCEPT`, `DECLINE`, `CANCEL`, `COMPLETE`, `ERROR`), `validateFileSize()`, and `sanitizeFileName()`. Add unit tests in `frontend/tests/unit/protocol.test.ts`.
   - **Verification:** `npm test` passes all boundary and sanitization tests.
 
