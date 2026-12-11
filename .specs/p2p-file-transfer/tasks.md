@@ -67,7 +67,7 @@
   - **Details:** Build `src/features/transfer/hooks/usePeerReceiver.ts`, `src/pages/ReceiverPage.tsx`, and `src/app/App.tsx` (updating `main.tsx`) to join room via `:id`, validate incoming `FILE_META` (`<= 1 GB`), display sanitized filename/size and connection mode badge, provide **Accept & Download** (triggering `showSaveFilePicker` inside the click gesture), **Decline**, and **Cancel** actions, and handle `ROOM_NOT_FOUND`, `ROOM_FULL`, and `Sender Disconnected` states cleanly (removing legacy `FileDownload.tsx`).
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend`.
 
-- [ ] [TASK-4.3] Implement `AdminPage.tsx` (`/admin-1822`) and `src/features/admin/` observability components + `.env.example`
+- [x] [TASK-4.3] Implement `AdminPage.tsx` (`/admin-1822`) and `src/features/admin/` observability components + `.env.example`
   - **Details:** Build `src/features/admin/` (`useRoomStats.ts`, `useLiveLogs.ts`, `DashboardStats.tsx`, `SignalingStatus.tsx`, `ActiveRoomsList.tsx`, `LiveLogs.tsx`) and `src/pages/AdminPage.tsx` displaying `/api/rooms/stats`, Signaling Server & ICE/TURN status, anonymized active rooms, and live signaling logs; clean up legacy `src/components/*` and add `frontend/.env.example`.
   - **Verification:** `npm run build` and `npm run lint` pass cleanly in `frontend`.
 
