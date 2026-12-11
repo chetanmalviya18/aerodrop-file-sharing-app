@@ -1,25 +1,22 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 
 interface AppShellProps {
   children: ReactNode;
-  maxWidth?: "sm" | "lg";
-  navAction?: {
-    label: string;
-    to: string;
-  };
 }
 
-export default function AppShell({
-  children,
-  maxWidth = "sm",
-  navAction = { label: "System Monitor", to: "/admin-1822" },
-}: AppShellProps) {
+export default function AppShell({ children }: AppShellProps) {
+  const location = useLocation();
+  const isReceiveRoute =
+    location.pathname.startsWith("/receive/") ||
+    location.pathname.startsWith("/file/") ||
+    location.search.includes("mode=receive");
+
   return (
     <div className="min-h-screen flex flex-col bg-tech-grid text-[var(--text-primary)] transition-colors duration-150">
-      <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
+      <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link
             to="/"
             className="inline-flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
@@ -47,26 +44,40 @@ export default function AppShell({
             </span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
-            <Link
-              to={navAction.to}
-              className="h-8 px-3 inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {navAction.label}
-            </Link>
+          <nav
+            aria-label="Primary transfer navigation"
+            className="flex items-center gap-2"
+          >
+            <div className="hidden sm:flex items-center gap-1 p-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+              <Link
+                to="/"
+                className={`h-7 px-3 inline-flex items-center rounded-md text-xs font-medium transition-colors ${
+                  !isReceiveRoute
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                Send
+              </Link>
+              <Link
+                to="/?mode=receive"
+                className={`h-7 px-3 inline-flex items-center rounded-md text-xs font-medium transition-colors ${
+                  isReceiveRoute
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                Receive
+              </Link>
+            </div>
+
             <ThemeToggle />
-          </div>
+          </nav>
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col justify-center px-4 py-8 sm:px-6">
-        <div
-          className={`w-full mx-auto ${
-            maxWidth === "lg" ? "max-w-5xl" : "max-w-[460px]"
-          }`}
-        >
-          {children}
-        </div>
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+        {children}
       </main>
 
       <footer className="py-4 px-4 text-center border-t border-[var(--border-subtle)]/60">

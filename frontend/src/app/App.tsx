@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import AdminPage from "../pages/AdminPage";
+import { SessionHistoryProvider } from "../features/transfer/hooks/SessionHistoryProvider";
 import ReceiverPage from "../pages/ReceiverPage";
 import SenderPage from "../pages/SenderPage";
 import { ThemeProvider } from "../shared/theme/ThemeProvider";
@@ -7,14 +7,15 @@ import { ThemeProvider } from "../shared/theme/ThemeProvider";
 function App() {
   return (
     <ThemeProvider>
-      <Router>
-        <Routes>
-          <Route path="/" element={<SenderPage />} />
-          <Route path="/receive/:id" element={<ReceiverPage />} />
-          <Route path="/file/:id" element={<ReceiverPage />} />
-          <Route path="/admin-1822" element={<AdminPage />} />
-        </Routes>
-      </Router>
+      <SessionHistoryProvider>
+        <Router>
+          <Routes>
+            <Route path="/" element={<SenderPage />} />
+            <Route path="/receive/:id" element={<ReceiverPage />} />
+            <Route path="/file/:id" element={<ReceiverPage />} />
+          </Routes>
+        </Router>
+      </SessionHistoryProvider>
     </ThemeProvider>
   );
 }

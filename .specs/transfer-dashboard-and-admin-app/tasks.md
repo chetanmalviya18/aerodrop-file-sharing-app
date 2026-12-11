@@ -11,7 +11,7 @@
   - **Details:** Add `ADMIN_URL` (default `http://localhost:5174`) to `env.ts`, `backend/main-server/.env.example`, `infra/.env.example`, `infra/docker-compose.yml`, and `infra/docker-compose.dev.yml`; merge `FRONTEND_URL` + `ADMIN_URL` in `app.ts` CORS config (`index.ts` passes `adminUrl: env.ADMIN_URL`); add CORS assertion for both origins in `tests/integration/signaling.server.test.ts`.
   - **Verification:** `npm test` and `npm run build` pass in `backend/main-server`.
 
-- [ ] [TASK-1.2] Upgrade `frontend/` to 2-column Send & Receive Transfer Dashboard and remove `/admin-1822`
+- [x] [TASK-1.2] Upgrade `frontend/` to 2-column Send & Receive Transfer Dashboard and remove `/admin-1822`
   - **Details:** Create `SessionHistoryProvider` + `sessionHistoryContext`, `TransferTelemetryCard.tsx`, and `SessionActivityCard.tsx`; record terminal transfer outcomes in `usePeerSender` and `usePeerReceiver`; update `AppShell.tsx` (Send/Receive quick nav, no System Monitor link), `SenderPage.tsx`, and `ReceiverPage.tsx` into the 2-column dashboard layout; remove `AdminPage.tsx`, `features/admin/`, and `/admin-1822` route from `App.tsx`.
   - **Verification:** `npm test`, `npm run lint`, and `npm run build` pass in `frontend/`.
 

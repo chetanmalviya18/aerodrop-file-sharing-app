@@ -18,6 +18,7 @@ import {
   packageBundleToZipFile,
   type ZipPackagingProgress,
 } from "../infrastructure/ZipBundler";
+import { useSessionHistory } from "./sessionHistoryContext";
 
 export interface SenderRoomInfo {
   roomId: string;
@@ -28,6 +29,9 @@ export interface SenderRoomInfo {
 export function usePeerSender() {
   const engineRef = useRef<PeerTransferEngine | null>(null);
   const packagingAbortRef = useRef<AbortController | null>(null);
+  const recordedRef = useRef(false);
+  const routeRef = useRef<ConnectionRouteMode>("unknown");
+  const { addRecord } = useSessionHistory();
 
   const [selection, setSelection] = useState<SelectedTransferPayload | null>(
     null,
@@ -108,6 +112,8 @@ export function usePeerSender() {
 
     packagingAbortRef.current?.abort();
     engineRef.current?.dispose();
+    recordedRef.current = false;
+    routeRef.current = "unknown";
     setErrorMessage(null);
     setValidationError(null);
     setProgress(null);
@@ -165,6 +171,23 @@ export function usePeerSender() {
         onStatusChange: (nextStatus, detail) => {
           setStatus(nextStatus);
           setStatusDetail(detail ?? "");
+
+          if (
+            !recordedRef.current &&
+            (nextStatus === "completed" ||
+              nextStatus === "cancelled" ||
+              nextStatus === "declined" ||
+              nextStatus === "error")
+          ) {
+            recordedRef.current = true;
+            addRecord({
+              direction: "sent",
+              fileName: fileToSend.name,
+              fileSize: fileToSend.size,
+              status: nextStatus,
+              routeMode: routeRef.current,
+            });
+          }
         },
         onRoomCreated: (info) => {
           setRoomInfo(info);
@@ -173,6 +196,7 @@ export function usePeerSender() {
           setProgress(snapshot);
         },
         onConnectionModeChange: (mode) => {
+          routeRef.current = mode;
           setConnectionMode(mode);
         },
         onError: (msg) => {
@@ -183,7 +207,7 @@ export function usePeerSender() {
 
     engineRef.current = engine;
     await engine.startSender(fileToSend);
-  }, [selection]);
+  }, [addRecord, selection]);
 
   const cancelTransfer = useCallback(async () => {
     packagingAbortRef.current?.abort();
@@ -195,6 +219,8 @@ export function usePeerSender() {
     packagingAbortRef.current = null;
     engineRef.current?.dispose();
     engineRef.current = null;
+    recordedRef.current = false;
+    routeRef.current = "unknown";
     setSelection(null);
     setActiveFile(null);
     setValidationError(null);

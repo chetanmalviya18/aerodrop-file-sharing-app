@@ -14,9 +14,14 @@ import {
   type TransferStatus,
 } from "../infrastructure/PeerTransferEngine";
 import { SignalingClient } from "../infrastructure/SignalingClient";
+import { useSessionHistory } from "./sessionHistoryContext";
 
 export function usePeerReceiver(roomIdentifier: string | undefined) {
   const engineRef = useRef<PeerTransferEngine | null>(null);
+  const metaRef = useRef<FileMetadataPayload | null>(null);
+  const routeRef = useRef<ConnectionRouteMode>("unknown");
+  const recordedRef = useRef(false);
+  const { addRecord } = useSessionHistory();
 
   const [status, setStatus] = useState<TransferStatus>("connecting");
   const [statusDetail, setStatusDetail] = useState<string>(
@@ -37,6 +42,10 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
       return;
     }
 
+    recordedRef.current = false;
+    metaRef.current = null;
+    routeRef.current = "unknown";
+
     const engine = new PeerTransferEngine({
       signaling: new SignalingClient(),
       iceServersProvider: fetchIceServers,
@@ -44,14 +53,34 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
         onStatusChange: (nextStatus, detail) => {
           setStatus(nextStatus);
           setStatusDetail(detail ?? "");
+
+          if (
+            !recordedRef.current &&
+            metaRef.current &&
+            (nextStatus === "completed" ||
+              nextStatus === "cancelled" ||
+              nextStatus === "declined" ||
+              nextStatus === "error")
+          ) {
+            recordedRef.current = true;
+            addRecord({
+              direction: "received",
+              fileName: metaRef.current.fileName,
+              fileSize: metaRef.current.fileSize,
+              status: nextStatus,
+              routeMode: routeRef.current,
+            });
+          }
         },
         onIncomingFileMeta: (meta) => {
+          metaRef.current = meta;
           setFileMeta(meta);
         },
         onProgress: (snapshot) => {
           setProgress(snapshot);
         },
         onConnectionModeChange: (mode) => {
+          routeRef.current = mode;
           setConnectionMode(mode);
         },
         onError: (msg) => {
@@ -67,7 +96,7 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [roomIdentifier]);
+  }, [addRecord, roomIdentifier]);
 
   const acceptDownload = useCallback(async () => {
     const engine = engineRef.current;
