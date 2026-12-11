@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { motion } from "framer-motion";
 import { formatBytes } from "../../../shared/utils/formatBytes";
 import {
   collectEntriesFromDataTransfer,
@@ -17,20 +16,6 @@ interface FileDropzoneProps {
     options?: { forceBundle?: boolean; archiveNameHint?: string | null },
   ) => void;
   onClear: () => void;
-}
-
-function getFileStyle(filename: string): string {
-  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
-  if (["pdf"].includes(ext)) return "bg-red-50 text-red-600 border-red-100";
-  if (["mp4", "mov", "avi", "mkv"].includes(ext))
-    return "bg-purple-50 text-purple-600 border-purple-100";
-  if (["mp3", "wav", "aac", "ogg", "flac"].includes(ext))
-    return "bg-pink-50 text-pink-600 border-pink-100";
-  if (["png", "jpg", "jpeg", "svg", "webp"].includes(ext))
-    return "bg-emerald-50 text-emerald-600 border-emerald-100";
-  if (["zip", "rar", "7z", "tar", "gz"].includes(ext))
-    return "bg-amber-50 text-amber-600 border-amber-100";
-  return "bg-blue-50 text-blue-600 border-blue-100";
 }
 
 export default function FileDropzone({
@@ -77,8 +62,13 @@ export default function FileDropzone({
         ? selection.archiveName
         : "";
 
+  const extBadge =
+    selection?.kind === "bundle"
+      ? "ZIP"
+      : (displayName.split(".").pop()?.slice(0, 5) || "FILE").toUpperCase();
+
   return (
-    <div>
+    <div className="space-y-3 mb-4">
       <input
         ref={fileInputRef}
         type="file"
@@ -105,158 +95,143 @@ export default function FileDropzone({
         disabled={disabled}
       />
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!disabled) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => void handleDrop(e)}
-        onClick={() => {
-          if (!disabled && !selection) {
-            fileInputRef.current?.click();
-          }
-        }}
-        className={`relative border-2 border-dashed rounded-[2rem] p-6 sm:p-7 text-center transition-all duration-200 mb-4 ${
-          dragging
-            ? "border-blue-500 bg-blue-50/60"
-            : selection
-              ? "border-transparent"
-              : "border-gray-200 hover:border-blue-300 hover:bg-gray-50/70 cursor-pointer"
-        }`}
-      >
-        {scanningDrop ? (
-          <div className="py-8 text-sm font-semibold text-blue-600 animate-pulse">
-            Scanning folder contents...
-          </div>
-        ) : !selection ? (
-          <div className="flex flex-col items-center py-2">
-            <div className="w-14 h-14 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center mb-3">
-              <svg
-                className="w-7 h-7"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                />
-              </svg>
+      {!selection ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!disabled) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => void handleDrop(e)}
+          onClick={() => {
+            if (!disabled) fileInputRef.current?.click();
+          }}
+          className={`rounded-xl border border-dashed p-6 text-center transition-colors cursor-pointer ${
+            dragging
+              ? "border-[var(--accent)] bg-blue-500/5"
+              : "border-[var(--border-strong)] bg-[var(--bg-elevated)]/40 hover:border-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/70"
+          }`}
+        >
+          {scanningDrop ? (
+            <div className="py-6 text-xs font-mono text-[var(--accent)] animate-pulse">
+              Scanning directory tree...
             </div>
-            <p className="text-base font-semibold text-gray-700">
-              Drop files or a folder here
-            </p>
-            <p className="text-xs text-gray-400 mt-1 mb-4">
-              Files, folders, ZIP, images, MP3/MP4 • Up to 1 GB
-            </p>
-
-            <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fileInputRef.current?.click();
-                }}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors"
-              >
-                Select Files
-              </button>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  folderInputRef.current?.click();
-                }}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition-colors"
-              >
-                Select Folder
-              </button>
-            </div>
-          </div>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: "spring", stiffness: 280, damping: 22 }}
-            className="flex flex-col items-center"
-          >
-            <div
-              className={`relative w-full max-w-[270px] mx-auto border-2 rounded-[1.5rem] p-5 ${getFileStyle(displayName)} shadow-sm`}
-            >
-              <div className="absolute -top-3 -right-3 w-12 h-12 bg-white rounded-xl shadow-md flex items-center justify-center border border-gray-100 transform rotate-12">
-                <span className="font-black uppercase tracking-wider text-[10px] text-gray-800">
-                  {selection.kind === "bundle"
-                    ? "ZIP"
-                    : displayName.split(".").pop()?.slice(0, 4) || "FILE"}
-                </span>
-              </div>
-
-              <div className="w-14 h-14 bg-white/70 rounded-xl flex items-center justify-center mx-auto mb-3 border border-white/50">
+          ) : (
+            <div className="flex flex-col items-center py-2">
+              <div className="h-10 w-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] inline-flex items-center justify-center mb-3">
                 <svg
-                  className="w-7 h-7"
+                  className="w-5 h-5"
                   fill="none"
                   stroke="currentColor"
+                  strokeWidth={1.75}
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+                  />
+                </svg>
+              </div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                Drop files or a folder
+              </p>
+              <p className="text-xs text-[var(--text-muted)] mt-1 mb-4">
+                ZIP, images, MP3/MP4, folders · Up to 1 GB
+              </p>
+
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+                >
+                  Select Files
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    folderInputRef.current?.click();
+                  }}
+                  className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+                >
+                  Select Folder
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] inline-flex items-center justify-center">
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
                   viewBox="0 0 24 24"
                 >
                   {selection.kind === "bundle" ? (
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+                      d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"
                     />
                   ) : (
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                      d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
                     />
                   )}
                 </svg>
               </div>
-              <p className="text-sm font-bold text-gray-900 truncate px-2">
-                {displayName}
-              </p>
-              <div className="flex flex-col items-center gap-1.5 mt-2">
-                <span className="text-[11px] font-bold text-gray-600 bg-white/75 px-3 py-1 rounded-full">
-                  {selection.kind === "bundle"
-                    ? `${selection.fileCount} files • ${formatBytes(selection.totalSize)}`
-                    : `${formatBytes(selection.totalSize)} • Ready to Stream`}
-                </span>
-                {selection.kind === "bundle" && (
-                  <span className="text-[10px] font-semibold text-gray-500">
-                    Zipped directly in browser before P2P send
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                  {displayName}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                    {extBadge}
                   </span>
-                )}
+                  <span className="text-xs font-mono text-[var(--text-secondary)] tabular-nums">
+                    {formatBytes(selection.totalSize)}
+                  </span>
+                  {selection.kind === "bundle" && (
+                    <span className="text-xs text-[var(--text-muted)]">
+                      · {selection.fileCount} files (auto-zipped)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
             {!disabled && (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClear();
-                }}
-                className="mt-3 text-xs font-semibold text-gray-500 hover:text-gray-800 underline"
+                onClick={onClear}
+                aria-label="Clear selection"
+                className="h-7 px-2 rounded-md text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent hover:border-[var(--border-subtle)] transition-colors shrink-0"
               >
-                Choose different files or folder
+                Clear
               </button>
             )}
-          </motion.div>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
 
       {validationError && (
         <div
           role="alert"
-          className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs font-medium text-red-700 text-center"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-500"
         >
           {validationError}
         </div>

@@ -34,24 +34,24 @@ export default function TransferProgress({
   const isReceiving = direction === "receiving";
 
   return (
-    <div className="space-y-4">
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-bold">
+    <div className="space-y-3">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]" />
             </span>
             <span>
-              {isReceiving ? "Receiving file stream..." : "Sending file stream..."}
+              {isReceiving ? "Receiving stream" : "Sending stream"}
             </span>
           </div>
-          <span className="text-sm font-extrabold text-blue-600 tabular-nums">
+          <span className="text-sm font-mono font-semibold text-[var(--text-primary)] tabular-nums">
             {percent}%
           </span>
         </div>
 
-        <p className="text-sm font-bold text-gray-900 truncate mb-2.5 text-left">
+        <p className="text-sm font-medium text-[var(--text-primary)] truncate">
           {fileName}
         </p>
 
@@ -60,38 +60,53 @@ export default function TransferProgress({
           aria-valuenow={percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={isReceiving ? "Receiving file progress" : "Sending file progress"}
-          className="relative w-full h-3.5 bg-gray-200 rounded-full overflow-hidden mb-3"
+          aria-label={
+            isReceiving ? "Receiving file progress" : "Sending file progress"
+          }
+          className="relative w-full h-1.5 bg-[var(--border-subtle)] rounded-full overflow-hidden"
         >
           {percent === 0 ? (
-            <div className="h-full w-full bg-gradient-to-r from-blue-200 via-blue-400 to-blue-200 animate-pulse" />
+            <div className="h-full w-full bg-[var(--accent)]/60 animate-pulse" />
           ) : (
             <div
-              className="relative h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-150"
+              className="h-full bg-[var(--accent)] rounded-full transition-all duration-150"
               style={{ width: `${percent}%` }}
-            >
-              {percent < 100 && (
-                <div className="absolute inset-0 bg-white/25 animate-pulse" />
-              )}
-            </div>
+            />
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium text-gray-500">
-          <span className="tabular-nums">
-            {formatBytes(bytesTransferred)} / {formatBytes(totalBytes)}
-            {totalChunks > 0 ? ` (${chunksTransferred}/${totalChunks} chunks)` : ""}
-          </span>
-          <span className="tabular-nums">
-            {formatSpeed(speed)} • ETA {formatEta(eta)}
-          </span>
+        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] font-mono tabular-nums">
+          <div>
+            <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider">
+              Transferred
+            </span>
+            <span className="text-[var(--text-primary)]">
+              {formatBytes(bytesTransferred)} / {formatBytes(totalBytes)}
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider">
+              Speed · ETA
+            </span>
+            <span className="text-[var(--text-primary)]">
+              {formatSpeed(speed)} · {formatEta(eta)}
+            </span>
+          </div>
+          {totalChunks > 0 && (
+            <div className="col-span-2 flex items-center justify-between text-[var(--text-muted)] pt-1">
+              <span>Chunks</span>
+              <span>
+                {chunksTransferred} / {totalChunks}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
       <button
         type="button"
         onClick={onCancel}
-        className="w-full py-3.5 rounded-2xl font-bold text-sm text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors"
+        className="w-full h-10 rounded-xl font-medium text-xs border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-red-500/50 hover:text-red-500 transition-colors"
       >
         {actionLabel}
       </button>

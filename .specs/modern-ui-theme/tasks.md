@@ -11,7 +11,7 @@
   - **Details:** Configure `Inter` & `JetBrains Mono` fonts and pre-paint dark-mode bootstrap in `frontend/index.html`; define Obsidian Dark & Crisp Light CSS custom properties + `.bg-tech-grid` in `frontend/src/index.css`; create `src/shared/theme/ThemeContext.tsx`, `src/shared/components/ThemeToggle.tsx`, and `src/shared/components/AppShell.tsx`; wrap routes in `ThemeProvider` in `src/app/App.tsx`.
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend/`.
 
-- [ ] [TASK-1.2] Restyle transfer workspace (`SenderPage.tsx`, `ReceiverPage.tsx`, `BrandHeader.tsx`, `FileDropzone.tsx`, `PairingCard.tsx`, `ConnectionBadge.tsx`, `TransferProgress.tsx`)
+- [x] [TASK-1.2] Restyle transfer workspace (`SenderPage.tsx`, `ReceiverPage.tsx`, `BrandHeader.tsx`, `FileDropzone.tsx`, `PairingCard.tsx`, `ConnectionBadge.tsx`, `TransferProgress.tsx`)
   - **Details:** Replace pastel gradients, glassmorphism blobs, and tilted sticker cards with crisp `1px` hairline-bordered surfaces, monospace telemetry, `6px` precision progress bar, and clean Obsidian/Light theme support inside `AppShell`.
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend/`.
 

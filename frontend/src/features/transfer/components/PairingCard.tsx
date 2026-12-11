@@ -26,51 +26,52 @@ export default function PairingCard({ roomId, code }: PairingCardProps) {
   };
 
   return (
-    <div className="space-y-4 mb-5">
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
-        <p className="text-[11px] uppercase tracking-wider font-semibold text-gray-500 mb-1">
-          6-Digit Pairing Code
-        </p>
-        <div className="flex items-center justify-center gap-3">
-          <span className="text-2xl font-black tracking-[0.22em] text-gray-900 font-mono">
+    <div className="space-y-3 mb-4">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-4 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            Pairing Code
+          </p>
+          <p className="text-2xl font-mono font-semibold tracking-[0.2em] text-[var(--text-primary)] mt-0.5 tabular-nums">
             {formattedCode}
-          </span>
-          <button
-            type="button"
-            onClick={() => void copyCode()}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-              copiedCode
-                ? "bg-green-600 text-white"
-                : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-100"
-            }`}
-          >
-            {copiedCode ? "Copied" : "Copy"}
-          </button>
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => void copyCode()}
+          className={`h-8 px-3 rounded-lg text-xs font-medium border transition-colors ${
+            copiedCode
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+          }`}
+        >
+          {copiedCode ? "Copied" : "Copy"}
+        </button>
       </div>
 
-      <div className="p-2 bg-gray-50 border border-gray-200 rounded-2xl flex items-center gap-2">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-1.5 flex items-center gap-2">
         <input
           value={shareUrl}
           readOnly
           aria-label="Shareable P2P transfer link"
-          className="flex-1 bg-transparent px-3 py-2 text-xs text-gray-600 outline-none truncate"
+          className="flex-1 bg-transparent px-2.5 py-1.5 text-xs font-mono text-[var(--text-secondary)] outline-none truncate"
         />
         <button
           type="button"
           onClick={() => void copyLink()}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+          className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors shrink-0 ${
             copiedLink
-              ? "bg-green-600 text-white"
-              : "bg-blue-600 hover:bg-blue-700 text-white"
+              ? "bg-emerald-600 text-white"
+              : "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white"
           }`}
         >
-          {copiedLink ? "Copied!" : "Copy Link"}
+          {copiedLink ? "Copied" : "Copy Link"}
         </button>
       </div>
 
-      <p className="text-[11px] text-gray-500 text-center leading-relaxed">
-        Keep this tab open until the receiver connects and finishes downloading.
+      <p className="text-[11px] text-[var(--text-muted)] text-center">
+        Keep this tab open until the receiver completes the download.
       </p>
     </div>
   );

@@ -6,34 +6,39 @@ interface ConnectionBadgeProps {
 }
 
 export default function ConnectionBadge({ mode, detail }: ConnectionBadgeProps) {
-  const badgeConfig =
+  const dotClass =
     mode === "direct"
-      ? {
-          bg: "bg-emerald-50 text-emerald-700 border-emerald-200",
-          dot: "bg-emerald-500",
-          label: "Direct P2P • DTLS Encrypted",
-        }
+      ? "bg-emerald-500"
       : mode === "relay"
-        ? {
-            bg: "bg-amber-50 text-amber-700 border-amber-200",
-            dot: "bg-amber-500",
-            label: "TURN Relay • DTLS Encrypted",
-          }
-        : {
-            bg: "bg-blue-50 text-blue-700 border-blue-200",
-            dot: "bg-blue-500",
-            label: "Peer Signaling • DTLS Ready",
-          };
+        ? "bg-amber-500"
+        : "bg-blue-500";
+
+  const routeLabel =
+    mode === "direct"
+      ? "DIRECT P2P"
+      : mode === "relay"
+        ? "TURN RELAY"
+        : "SIGNALING";
+
+  const displayDetail =
+    detail ||
+    (mode === "direct"
+      ? "Connected directly to peer"
+      : mode === "relay"
+        ? "Connected via TURN relay"
+        : "Negotiating peer connection");
 
   return (
-    <div className="flex flex-col items-center gap-1.5 mb-4">
-      <div
-        className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border ${badgeConfig.bg}`}
-      >
-        <span className={`w-2 h-2 rounded-full animate-pulse ${badgeConfig.dot}`} />
-        <span>{badgeConfig.label}</span>
+    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-2 flex items-center justify-between gap-2 mb-4">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className={`h-2 w-2 rounded-full shrink-0 animate-pulse ${dotClass}`} />
+        <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+          {displayDetail}
+        </span>
       </div>
-      {detail && <p className="text-xs text-gray-500 text-center">{detail}</p>}
+      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] shrink-0">
+        DTLS · {routeLabel}
+      </span>
     </div>
   );
 }
