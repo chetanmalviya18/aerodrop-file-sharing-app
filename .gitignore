@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+dist-ssr/
+
+# Environment variables
+.env
+.env.local
+*.local
+
+# Logs & runtime artifacts
+logs/
+*.log
+npm-debug.log*
+*.pid
+
+# Storage & uploads
+uploads/
+data/
+storage/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.qodo/
+.idea/
+.vscode/*
+!.vscode/extensions.json
