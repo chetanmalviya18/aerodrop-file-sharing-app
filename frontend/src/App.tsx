@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import Upload from "./components/Upload";
+import SenderPage from "./pages/SenderPage";
 import FileDownload from "./components/FileDownload";
 // In sab components ko delete mat karna, inko admin route par dikhayenge!
 import FileList from "./components/FileList";
@@ -13,7 +13,7 @@ function App() {
       <Routes>
         {/* Main User Facing Route - Clean AeroDrop Upload UI */}
         {/* Maine wrapper div hata diya hai kyunki Upload.tsx khud ko center kar lega */}
-        <Route path="/" element={<Upload />} />
+        <Route path="/" element={<SenderPage />} />
 
         {/* Public Download Page */}
         <Route path="/file/:id" element={<FileDownload />} />

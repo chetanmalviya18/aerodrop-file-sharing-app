@@ -59,7 +59,7 @@
 
 ## Phase 4: Frontend Feature-Sliced UI (`frontend/src/pages/`, `features/`, `shared/`)
 
-- [ ] [TASK-4.1] Implement `SenderPage.tsx` (`/`), `usePeerSender`, and transfer UI components (`Dropzone`, `PairingCard`, `TransferProgress`, `ConnectionBadge`)
+- [x] [TASK-4.1] Implement `SenderPage.tsx` (`/`), `usePeerSender`, and transfer UI components (`Dropzone`, `PairingCard`, `TransferProgress`, `ConnectionBadge`)
   - **Details:** Build `src/shared/` (`config/api.ts`, `utils/formatBytes.ts`, `components/BrandHeader.tsx`), `src/features/transfer/hooks/usePeerSender.ts`, transfer UI subcomponents, and `src/pages/SenderPage.tsx` enforcing `1 GB` max file validation, "Send File" vs. "Receive with Code" tabs on `/`, shareable `/receive/:roomId` link + 6-character pairing code, live peer/transfer progress, speed/ETA, and cancel support (removing legacy `Upload.tsx`).
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend`.
 
