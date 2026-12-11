@@ -15,7 +15,7 @@
   - **Details:** Remove `backend/storage-node/` and `backend/data/` legacy artifacts; clean out Prisma, Busboy, Multer, Axios, `form-data`, and `node-cron` code/dependencies from `backend/main-server`; add `ws`, `@types/ws`, and `vitest` (+ `"test": "vitest run"` script).
   - **Verification:** `npm install` succeeds cleanly in `backend/main-server`.
 
-- [ ] [TASK-1.2] Implement P2P domain constants, room/signaling types, and validated environment configuration (`env.ts` & `.env.example`)
+- [x] [TASK-1.2] Implement P2P domain constants, room/signaling types, and validated environment configuration (`env.ts` & `.env.example`)
   - **Details:** Create `src/domain/constants.ts` (`MAX_FILE_SIZE_BYTES = 1_073_741_824`, `MAX_PEERS_PER_ROOM = 2`, `MAX_SIGNALING_PAYLOAD_BYTES = 65_536`), `src/domain/room.types.ts`, `src/domain/signaling.types.ts`, and update `src/config/env.ts` + `backend/main-server/.env.example` for `PORT`, `FRONTEND_URL`, `STUN_URLS`, `TURN_URLS`, `TURN_SECRET`, `TURN_TTL_SECONDS`, and `ROOM_IDLE_TTL_MS`.
   - **Verification:** `npx tsc --noEmit` passes in `backend/main-server`.
 
