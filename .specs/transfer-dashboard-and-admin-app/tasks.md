@@ -19,6 +19,6 @@
   - **Details:** Scaffold `admin/` (`package.json`, `vite.config.ts` on port `5174`, `tsconfig*.json`, `eslint.config.js`, `index.html`, `src/index.css`, `.env.example`, `.gitignore`), `ThemeProvider` / `ThemeToggle` (Obsidian Dark default + Crisp Light toggle), `AdminShell`, `MonitorPage`, and `features/monitor/` (`useRoomStats`, `useLiveLogs`, `DashboardStats`, `SignalingStatus`, `ActiveRoomsList`, `LiveLogs`).
   - **Verification:** `npm install`, `npm run lint`, and `npm run build` pass cleanly in `admin/`.
 
-- [ ] [TASK-1.4] Update READMEs (`backend/README.md`, `frontend/README.md`, `admin/README.md`) and run full monorepo verification
+- [x] [TASK-1.4] Update READMEs (`backend/README.md`, `frontend/README.md`, `admin/README.md`) and run full monorepo verification
   - **Details:** Document the 3-service setup (`backend/main-server` `:2000`, `frontend` `:5173`, `admin` `:5174`) and run all tests, lints, and production builds across all three packages.
   - **Verification:** `backend/main-server`, `frontend`, and `admin` all pass tests, lint, and builds with exit code `0`.

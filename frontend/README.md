@@ -1,13 +1,15 @@
-# AeroDrop P2P File Transfer (Frontend)
+# AeroDrop P2P Transfer Dashboard (Frontend)
 
 ## Overview
 
-The React + TypeScript frontend for **AeroDrop**, enabling direct browser-to-browser file transfers up to **1 GB** across any distance with zero intermediate cloud or server storage.
+The user-facing React + TypeScript Transfer Dashboard for **AeroDrop**, enabling direct browser-to-browser file and folder transfers up to **1 GB** across any distance with zero intermediate cloud or server storage.
 
-- **Direct P2P Streaming:** Uses `WebRTC RTCDataChannel` with `64 KB` slicing and `bufferedAmountLowThreshold` backpressure.
+- **2-Column Transfer Dashboard:** Primary Send/Receive workspace paired with live session telemetry (`Direct P2P` / `TURN Relay`, DTLS/SCTP status) and an in-memory session activity log.
+- **Files & Folders:** Stream single files (`.zip`, `.jpg`, `.png`, `.mp3`, `.mp4`, `.pdf`, etc.) directly as-is, or select/drop folders & multiple files to package into `.zip` in-browser via `fflate`.
 - **Direct-to-Disk Receiving:** Streams incoming chunks directly to disk via the File System Access API (`showSaveFilePicker`) when supported, with a `Blob` download fallback.
-- **Remote Pairing:** Shareable `/receive/:roomId` links and 6-character pairing codes (`/`, `/receive/:id`, `/file/:id`).
-- **Real-Time Telemetry (`/admin-1822`):** Displays active anonymized signaling rooms, STUN/TURN ICE status, and live signaling logs.
+- **Obsidian Dark & Crisp Light Themes:** Precision dark default (`#09090B`) with persistent light-mode toggle.
+
+*(System monitoring now runs as a dedicated standalone app in `admin/` on port `5174`.)*
 
 ---
 
@@ -15,7 +17,7 @@ The React + TypeScript frontend for **AeroDrop**, enabling direct browser-to-bro
 
 - React 19 + TypeScript
 - Vite 8 + Tailwind CSS v4
-- Framer Motion + React Router DOM v7
+- React Router DOM v7 + `fflate`
 - Axios + Vitest
 
 ---
@@ -24,35 +26,31 @@ The React + TypeScript frontend for **AeroDrop**, enabling direct browser-to-bro
 
 ```text
 src/
-├── app/                     # Router setup (App.tsx)
-├── pages/                   # SenderPage (/), ReceiverPage (/receive/:id), AdminPage (/admin-1822)
+├── app/                     # App.tsx (ThemeProvider + SessionHistoryProvider + /, /receive/:id, /file/:id)
+├── pages/                   # SenderPage, ReceiverPage
 ├── features/
-│   ├── transfer/
-│   │   ├── domain/          # 1 GB limits, framing types, filename sanitization
-│   │   ├── infrastructure/  # SignalingClient, PeerTransferEngine, FileWriterAdapter
-│   │   ├── hooks/           # usePeerSender, usePeerReceiver
-│   │   └── components/      # FileDropzone, PairingCard, TransferProgress, ConnectionBadge
-│   └── admin/               # DashboardStats, SignalingStatus, ActiveRoomsList, LiveLogs
-└── shared/                  # API config, BrandHeader, byte/speed/ETA formatters
+│   └── transfer/
+│       ├── domain/          # protocol.ts (1 GB limits, framing, sanitizeFileName), bundle.ts
+│       ├── infrastructure/  # SignalingClient, PeerTransferEngine, FileWriterAdapter, ZipBundler
+│       ├── hooks/           # usePeerSender, usePeerReceiver, SessionHistoryProvider
+│       └── components/      # FileDropzone, PairingCard, TransferProgress, ConnectionBadge, TransferTelemetryCard, SessionActivityCard
+└── shared/                  # AppShell, ThemeProvider, ThemeToggle, BrandHeader, api, formatBytes
 tests/
-└── unit/                    # protocol, SignalingClient, and PeerTransferEngine tests
+└── unit/                    # protocol, bundle, ZipBundler, SignalingClient, PeerTransferEngine tests
 ```
 
 ---
 
 ## Running Locally
 
-1. Install dependencies:
-   ```bash
-   cd frontend
-   cp .env.example .env
-   npm install
-   ```
-2. Start the development server (ensure the signaling backend is running at `http://localhost:2000`):
-   ```bash
-   npm run dev
-   ```
-3. Open `http://localhost:5173`.
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` (ensure `backend/main-server` is running at `http://localhost:2000`).
 
 ---
 
