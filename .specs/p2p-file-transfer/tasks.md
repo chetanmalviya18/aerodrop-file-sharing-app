@@ -35,7 +35,7 @@
 
 ## Phase 2: Container & NAT Traversal Infrastructure (`infra/` & `coturn`)
 
-- [ ] [TASK-2.1] Move/update Docker Compose stacks under `infra/`, update `Dockerfile`, and update Postman collection for P2P signaling + self-hosted `coturn`
+- [x] [TASK-2.1] Move/update Docker Compose stacks under `infra/`, update `Dockerfile`, and update Postman collection for P2P signaling + self-hosted `coturn`
   - **Details:** Replace legacy `backend/docker-compose*.yml` with `infra/docker-compose.yml` and `infra/docker-compose.dev.yml` running `main-server` + `coturn` (`--use-auth-secret`, `--static-auth-secret=${TURN_SECRET}`, ports `3478` TCP/UDP + relay range); update `backend/main-server/Dockerfile`, add `infra/.env.example`, and update `backend/aerodrop_postman_collection.json` for `/api/health`, `/api/ice-config`, `/api/rooms/stats`, and `/api/logs`.
   - **Verification:** Validate compose syntax (`docker compose config` if Docker is available) and verify zero hardcoded secrets.
 

@@ -1,117 +1,69 @@
 {
   "info": {
     "_postman_id": "a50c82f9-712d-45db-9e2e-2e45cfb28a9b",
-    "name": "AeroDrop (Mini-S3) API Collection",
-    "description": "Postman API Collection to test the Main Server (Coordinator) and Storage Nodes of the AeroDrop distributed storage system.",
+    "name": "AeroDrop P2P Signaling API Collection",
+    "description": "Postman API Collection for the AeroDrop P2P WebRTC signaling and ICE configuration server.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "Main Server (Coordinator)",
+      "name": "Signaling Server (HTTP API)",
       "item": [
         {
-          "name": "Upload File",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "description": "Select the file you want to upload",
-                  "value": ""
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{MAIN_SERVER_URL}}/api/files/upload",
-              "host": [
-                "{{MAIN_SERVER_URL}}"
-              ],
-              "path": [
-                "api",
-                "files",
-                "upload"
-              ]
-            },
-            "description": "Uploads a file to the system. The main server splits the file into 5MB chunks and replicates them across storage nodes."
-          },
-          "response": []
-        },
-        {
-          "name": "Get All Files",
+          "name": "Health Check",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{MAIN_SERVER_URL}}/api/files",
+              "raw": "{{MAIN_SERVER_URL}}/api/health",
               "host": [
                 "{{MAIN_SERVER_URL}}"
               ],
               "path": [
                 "api",
-                "files"
+                "health"
               ]
             },
-            "description": "Fetches metadata and chunk mappings for all active files stored in the system."
+            "description": "Checks signaling server liveness."
           },
           "response": []
         },
         {
-          "name": "Get File Metadata",
+          "name": "Get ICE Config (STUN / TURN)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{MAIN_SERVER_URL}}/api/files/metadata/:id",
+              "raw": "{{MAIN_SERVER_URL}}/api/ice-config",
               "host": [
                 "{{MAIN_SERVER_URL}}"
               ],
               "path": [
                 "api",
-                "files",
-                "metadata",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "ENTER_FILE_PUBLIC_ID_OR_UUID",
-                  "description": "The file ID or publicId"
-                }
+                "ice-config"
               ]
             },
-            "description": "Fetches metadata (originalName, size) for a specific file by its ID."
+            "description": "Fetches WebRTC STUN/TURN iceServers (with ephemeral coturn credentials) and maxFileSizeBytes (1 GB)."
           },
           "response": []
         },
         {
-          "name": "Download File",
+          "name": "Get Active Room Stats",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{MAIN_SERVER_URL}}/api/files/download/:id",
+              "raw": "{{MAIN_SERVER_URL}}/api/rooms/stats",
               "host": [
                 "{{MAIN_SERVER_URL}}"
               ],
               "path": [
                 "api",
-                "files",
-                "download",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "ENTER_FILE_PUBLIC_ID_OR_UUID",
-                  "description": "The file ID or publicId"
-                }
+                "rooms",
+                "stats"
               ]
             },
-            "description": "Downloads and streams the combined file chunks back to the client. Retries other replicas automatically if a node is offline."
+            "description": "Fetches anonymized counts and statuses of active P2P signaling rooms."
           },
           "response": []
         },
@@ -130,159 +82,17 @@
                 "logs"
               ]
             },
-            "description": "Retrieves the last 100 system console logs (Express, Pino, Prisma) stored in-memory."
+            "description": "Retrieves up to the last 100 in-memory server log entries."
           },
           "response": []
         }
       ]
-    },
-    {
-      "name": "Storage Nodes (Physical)",
-      "item": [
-        {
-          "name": "Health Check (Node 1)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{NODE1_URL}}/health",
-              "host": [
-                "{{NODE1_URL}}"
-              ],
-              "path": [
-                "health"
-              ]
-            },
-            "description": "Checks the health status of Storage Node 1."
-          },
-          "response": []
-        },
-        {
-          "name": "Upload Chunk (Direct)",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "chunk",
-                  "type": "file",
-                  "description": "Chunk binary file to upload",
-                  "value": ""
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{NODE1_URL}}/storage/upload",
-              "host": [
-                "{{NODE1_URL}}"
-              ],
-              "path": [
-                "storage",
-                "upload"
-              ]
-            },
-            "description": "Directly uploads a file chunk to a storage node (Multer saves it inside './storage')."
-          },
-          "response": []
-        },
-        {
-          "name": "Get Chunk (Direct)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{NODE1_URL}}/storage/chunk/:filename",
-              "host": [
-                "{{NODE1_URL}}"
-              ],
-              "path": [
-                "storage",
-                "chunk",
-                ":filename"
-              ],
-              "variable": [
-                {
-                  "key": "filename",
-                  "value": "ENTER_CHUNK_FILENAME",
-                  "description": "The unique filename of the chunk file"
-                }
-              ]
-            },
-            "description": "Directly downloads/streams a physical chunk file from a storage node by its stored filename."
-          },
-          "response": []
-        },
-        {
-          "name": "Delete Chunk (Direct)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{NODE1_URL}}/storage/chunk/:filename",
-              "host": [
-                "{{NODE1_URL}}"
-              ],
-              "path": [
-                "storage",
-                "chunk",
-                ":filename"
-              ],
-              "variable": [
-                {
-                  "key": "filename",
-                  "value": "ENTER_CHUNK_FILENAME",
-                  "description": "The unique filename of the chunk to delete"
-                }
-              ]
-            },
-            "description": "Directly deletes a physical chunk file from a storage node."
-          },
-          "response": []
-        }
-      ]
-    }
-  ],
-  "event": [
-    {
-      "listen": "prerequest",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
-          ""
-        ]
-      }
-    },
-    {
-      "listen": "test",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
-          ""
-        ]
-      }
     }
   ],
   "variable": [
     {
       "key": "MAIN_SERVER_URL",
       "value": "http://localhost:2000",
-      "type": "string"
-    },
-    {
-      "key": "NODE1_URL",
-      "value": "http://localhost:4001",
-      "type": "string"
-    },
-    {
-      "key": "NODE2_URL",
-      "value": "http://localhost:4002",
-      "type": "string"
-    },
-    {
-      "key": "NODE3_URL",
-      "value": "http://localhost:4003",
       "type": "string"
     }
   ]

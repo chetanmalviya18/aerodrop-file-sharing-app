@@ -1,0 +1,41 @@
+services:
+  main-server:
+    build:
+      context: ../backend/main-server
+      dockerfile: Dockerfile
+    container_name: aerodrop_signaling
+    restart: unless-stopped
+    ports:
+      - "${PORT:-2000}:2000"
+    depends_on:
+      - coturn
+    environment:
+      PORT: 2000
+      NODE_ENV: production
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      STUN_URLS: ${STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+      TURN_URLS: ${TURN_URLS:-turn:localhost:3478,turn:localhost:3478?transport=tcp}
+      TURN_SECRET: ${TURN_SECRET:?TURN_SECRET must be set}
+      TURN_TTL_SECONDS: ${TURN_TTL_SECONDS:-3600}
+      ROOM_IDLE_TTL_MS: ${ROOM_IDLE_TTL_MS:-900000}
+      MAX_FILE_SIZE_BYTES: ${MAX_FILE_SIZE_BYTES:-1073741824}
+
+  coturn:
+    image: coturn/coturn:latest
+    container_name: aerodrop_coturn
+    restart: unless-stopped
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49152-49200:49152-49200/udp"
+    command:
+      - -n
+      - --log-file=stdout
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?TURN_SECRET must be set}
+      - --realm=${TURN_REALM:-aerodrop.local}
+      - --listening-port=3478
+      - --min-port=49152
+      - --max-port=49200
+      - --fingerprint
+      - --no-cli
