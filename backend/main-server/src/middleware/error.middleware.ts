@@ -14,14 +14,6 @@ export const globalErrorHandler = (
     console.error("ERROR 💥:", err);
   }
 
-  // Multer Error
-  if (err.name === "MulterError") {
-    return res.status(400).json({
-      status: "fail",
-      message: "File upload error: " + err.message,
-    });
-  }
-
   // Custom Error
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
