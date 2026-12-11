@@ -29,6 +29,8 @@ export type ConnectionRouteMode = "unknown" | "direct" | "relay";
 export interface TransferProgressSnapshot {
   bytesTransferred: number;
   totalBytes: number;
+  chunksTransferred: number;
+  totalChunks: number;
   percent: number;
   speedBytesPerSec: number;
   etaSeconds: number | null;
@@ -179,6 +181,7 @@ export class PeerTransferEngine {
   private incomingMeta: FileMetadataPayload | null = null;
   private receivedBytes = 0;
   private receivedChunks = 0;
+  private receiverWriteChain: Promise<void> = Promise.resolve();
 
   private remoteDescriptionSet = false;
   private readonly pendingIceCandidates: RTCIceCandidateInit[] = [];
@@ -273,9 +276,17 @@ export class PeerTransferEngine {
     this.writeSink = sink;
     this.receivedBytes = 0;
     this.receivedChunks = 0;
+    this.receiverWriteChain = Promise.resolve();
     this.transferStartTimeMs = this.now();
     this.lastProgressEmitMs = 0;
     this.setStatus("transferring", "Receiving file...");
+    this.emitProgress(
+      0,
+      this.incomingMeta.fileSize,
+      0,
+      this.incomingMeta.totalChunks,
+      true,
+    );
     this.sendControl({ type: "ACCEPT" });
   }
 
@@ -682,6 +693,14 @@ export class PeerTransferEngine {
       ) as ArrayBuffer;
     } else if (typeof Blob !== "undefined" && rawData instanceof Blob) {
       chunkBuffer = await rawData.arrayBuffer();
+      if (
+        this.aborted ||
+        this.status !== "transferring" ||
+        !this.writeSink ||
+        !this.incomingMeta
+      ) {
+        return;
+      }
     } else {
       return;
     }
@@ -695,24 +714,38 @@ export class PeerTransferEngine {
       return;
     }
 
-    try {
-      await this.writeSink.write(chunkBuffer);
-      this.receivedBytes += chunkBuffer.byteLength;
-      this.receivedChunks += 1;
-      this.emitProgress(this.receivedBytes, this.incomingMeta.fileSize);
-    } catch (err) {
-      await this.writeSink?.abort();
-      this.writeSink = null;
-      this.failTransfer(
-        err instanceof Error ? err.message : "Failed to write file chunk.",
-      );
-    }
+    this.receivedBytes += chunkBuffer.byteLength;
+    this.receivedChunks += 1;
+    this.emitProgress(
+      this.receivedBytes,
+      this.incomingMeta.fileSize,
+      this.receivedChunks,
+      this.incomingMeta.totalChunks,
+    );
+
+    const activeSink = this.writeSink;
+    this.receiverWriteChain = this.receiverWriteChain.then(async () => {
+      if (this.aborted) return;
+      try {
+        await activeSink.write(chunkBuffer);
+      } catch (err) {
+        if (!this.aborted) {
+          this.aborted = true;
+          await activeSink.abort().catch(() => undefined);
+          this.writeSink = null;
+          this.failTransfer(
+            err instanceof Error ? err.message : "Failed to write file chunk.",
+          );
+        }
+      }
+    });
   }
 
   private async finalizeReceiverTransfer(
     expectedChunks: number,
     expectedBytes: number,
   ): Promise<void> {
+    await this.receiverWriteChain;
     if (!this.writeSink || !this.incomingMeta || this.aborted) return;
 
     try {
@@ -730,7 +763,13 @@ export class PeerTransferEngine {
         return;
       }
 
-      this.emitProgress(this.receivedBytes, this.incomingMeta.fileSize, true);
+      this.emitProgress(
+        this.receivedBytes,
+        this.incomingMeta.fileSize,
+        this.receivedChunks,
+        this.incomingMeta.totalChunks,
+        true,
+      );
       this.setStatus("completed", "File received successfully.");
       this.callbacks.onComplete?.();
       this.cleanupResources();
@@ -745,8 +784,10 @@ export class PeerTransferEngine {
     if (!this.dataChannel) return;
 
     const totalChunks = computeTotalChunks(file.size, CHUNK_SIZE);
+    let sentChunks = 0;
     this.transferStartTimeMs = this.now();
     this.lastProgressEmitMs = 0;
+    this.emitProgress(0, file.size, 0, totalChunks, true);
 
     try {
       for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
@@ -770,7 +811,8 @@ export class PeerTransferEngine {
         }
 
         this.dataChannel.send(buffer);
-        this.emitProgress(end, file.size);
+        sentChunks += 1;
+        this.emitProgress(end, file.size, sentChunks, totalChunks);
       }
 
       if (this.aborted || this.dataChannel.readyState !== "open") {
@@ -783,7 +825,7 @@ export class PeerTransferEngine {
         totalBytes: file.size,
       });
 
-      this.emitProgress(file.size, file.size, true);
+      this.emitProgress(file.size, file.size, totalChunks, totalChunks, true);
       this.setStatus("completed", "File sent directly to peer.");
       this.callbacks.onComplete?.();
       this.cleanupResources();
@@ -829,6 +871,8 @@ export class PeerTransferEngine {
   private emitProgress(
     bytesTransferred: number,
     totalBytes: number,
+    chunksTransferred: number,
+    totalChunks: number,
     force = false,
   ): void {
     const currentMs = this.now();
@@ -850,6 +894,8 @@ export class PeerTransferEngine {
     this.callbacks.onProgress?.({
       bytesTransferred,
       totalBytes,
+      chunksTransferred,
+      totalChunks,
       percent,
       speedBytesPerSec,
       etaSeconds,
@@ -897,6 +943,7 @@ export class PeerTransferEngine {
     this.incomingMeta = null;
     this.receivedBytes = 0;
     this.receivedChunks = 0;
+    this.receiverWriteChain = Promise.resolve();
     this.remoteDescriptionSet = false;
     this.pendingIceCandidates.length = 0;
   }

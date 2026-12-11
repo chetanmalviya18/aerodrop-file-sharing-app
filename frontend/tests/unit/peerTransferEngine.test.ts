@@ -395,4 +395,113 @@ describe("PeerTransferEngine", () => {
     expect(senderEngine.currentStatus).toBe("cancelled");
     expect(receiverEngine.currentStatus).toBe("cancelled");
   });
+
+  it("emits immediate 0% progress snapshot and awaits slow async disk writes before COMPLETE", async () => {
+    const senderWs = new MockWs();
+    const receiverWs = new MockWs();
+    const [senderDc, receiverDc] = createLinkedChannels();
+    const senderPc = new MockPeerConnection(senderDc);
+    const receiverPc = new MockPeerConnection();
+
+    const receiverSnapshots: Array<{
+      bytesTransferred: number;
+      totalBytes: number;
+      chunksTransferred: number;
+      totalChunks: number;
+      percent: number;
+    }> = [];
+    const onReceiverComplete = vi.fn();
+
+    const senderEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(senderWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => senderPc,
+      progressIntervalMs: 0,
+    });
+    const receiverEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(receiverWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => receiverPc,
+      progressIntervalMs: 0,
+      callbacks: {
+        onProgress: (snap) => {
+          receiverSnapshots.push({
+            bytesTransferred: snap.bytesTransferred,
+            totalBytes: snap.totalBytes,
+            chunksTransferred: snap.chunksTransferred,
+            totalChunks: snap.totalChunks,
+            percent: snap.percent,
+          });
+        },
+        onComplete: onReceiverComplete,
+      },
+    });
+
+    const payload = new Uint8Array(CHUNK_SIZE + 500);
+    const file = new File([payload], "slow-disk.bin");
+
+    await senderEngine.startSender(file);
+    senderWs.emitServer({
+      type: "room-created",
+      roomId: "room-slow",
+      code: "SLOW11",
+      expiresAt: Date.now() + 60_000,
+    });
+    await receiverEngine.startReceiver("room-slow");
+    receiverWs.emitServer({
+      type: "room-joined",
+      roomId: "room-slow",
+      role: "receiver",
+    });
+    senderWs.emitServer({ type: "peer-joined", roomId: "room-slow" });
+
+    const offerMsg = senderWs.sent.find((m) => m.type === "offer");
+    receiverWs.emitServer({
+      type: "offer",
+      roomId: "room-slow",
+      sdp: offerMsg?.sdp,
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    const answerMsg = receiverWs.sent.find((m) => m.type === "answer");
+    senderWs.emitServer({
+      type: "answer",
+      roomId: "room-slow",
+      sdp: answerMsg?.sdp,
+    });
+
+    receiverPc.ondatachannel?.({ channel: receiverDc });
+    receiverDc.onopen?.(new Event("open"));
+    senderDc.onopen?.(new Event("open"));
+
+    const writtenChunks: number[] = [];
+    const slowWritable: FileSystemWritableLike = {
+      write: vi.fn(async (data) => {
+        await new Promise((r) => setTimeout(r, 25));
+        writtenChunks.push((data as ArrayBuffer).byteLength);
+      }),
+      close: vi.fn(async () => {}),
+      abort: vi.fn(async () => {}),
+    };
+
+    await receiverEngine.acceptIncomingFile(createFileSystemSink(slowWritable));
+    await new Promise((r) => setTimeout(r, 120));
+
+    expect(receiverSnapshots[0]).toEqual({
+      bytesTransferred: 0,
+      totalBytes: payload.length,
+      chunksTransferred: 0,
+      totalChunks: 2,
+      percent: 0,
+    });
+    expect(receiverSnapshots[receiverSnapshots.length - 1]).toEqual({
+      bytesTransferred: payload.length,
+      totalBytes: payload.length,
+      chunksTransferred: 2,
+      totalChunks: 2,
+      percent: 100,
+    });
+    expect(writtenChunks).toEqual([CHUNK_SIZE, 500]);
+    expect(onReceiverComplete).toHaveBeenCalledTimes(1);
+    expect(receiverEngine.currentStatus).toBe("completed");
+  });
 });
