@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { describe, it, expect } from "vitest";
-import { MAX_FILE_SIZE_BYTES } from "../../domain/constants";
-import { IceConfigService } from "../iceConfig.service";
+import { MAX_FILE_SIZE_BYTES } from "../../src/domain/constants";
+import { IceConfigService } from "../../src/application/services/iceConfig.service";
 
 describe("IceConfigService", () => {
   it("returns configured STUN servers and default 1 GB maxFileSizeBytes", () => {

@@ -1,6 +1,6 @@
 import { app } from "./app";
-import { env } from "./config/env";
-import { logger } from "./utils/logger";
+import { env } from "./infrastructure/config/env";
+import { logger } from "./infrastructure/logging/logger";
 
 // Start HTTP Server
 app.listen(env.PORT, () => {

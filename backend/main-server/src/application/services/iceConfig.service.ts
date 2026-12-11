@@ -2,7 +2,7 @@ import crypto from "crypto";
 import {
   DEFAULT_TURN_TTL_SECONDS,
   MAX_FILE_SIZE_BYTES,
-} from "../domain/constants";
+} from "../../domain/constants";
 
 export interface IceServerDTO {
   urls: string[];

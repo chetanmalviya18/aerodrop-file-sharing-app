@@ -1,8 +1,8 @@
 import express from "express";
 import cors from "cors";
-import { httpLogger } from "./middleware/logger.middleware";
-import { globalErrorHandler } from "./middleware/error.middleware";
-import apiRouter from "./routes";
+import { httpLogger } from "./presentation/middleware/logger.middleware";
+import { globalErrorHandler } from "./presentation/middleware/error.middleware";
+import apiRouter from "./presentation/routes";
 
 const app = express();
 

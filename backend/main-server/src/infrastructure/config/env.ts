@@ -3,7 +3,7 @@ import {
   DEFAULT_ROOM_IDLE_TTL_MS,
   DEFAULT_TURN_TTL_SECONDS,
   MAX_FILE_SIZE_BYTES,
-} from "../domain/constants";
+} from "../../domain/constants";
 
 const parsePositiveInt = (key: string, defaultValue: number): number => {
   const raw = process.env[key];

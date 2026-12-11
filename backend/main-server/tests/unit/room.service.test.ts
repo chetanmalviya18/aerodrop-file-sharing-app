@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { RoomService } from "../room.service";
+import { RoomService } from "../../src/application/services/room.service";
 
 describe("RoomService", () => {
   it("creates a room with a unique 6-char code and waiting state", () => {

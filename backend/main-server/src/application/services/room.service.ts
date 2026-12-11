@@ -3,35 +3,32 @@ import {
   DEFAULT_ROOM_IDLE_TTL_MS,
   PAIRING_CODE_ALPHABET,
   PAIRING_CODE_LENGTH,
-} from "../domain/constants";
+} from "../../domain/constants";
 import {
   PeerRole,
   Room,
   RoomStatsDTO,
   RoomSummaryDTO,
-} from "../domain/room.types";
-import { SignalingErrorCode } from "../domain/signaling.types";
+} from "../../domain/room.types";
+import { SignalingErrorCode } from "../../domain/signaling.types";
+import {
+  IRoomRegistry,
+  PeerLeftNotification,
+  PeerPartnerLookup,
+  RoomOperationResult,
+} from "../ports/room-registry.port";
+
+export type {
+  PeerLeftNotification,
+  PeerPartnerLookup,
+  RoomOperationResult,
+};
 
 export interface RoomServiceOptions {
   idleTtlMs?: number;
   now?: () => number;
   idGenerator?: () => string;
   codeGenerator?: () => string;
-}
-
-export type RoomOperationResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; code: SignalingErrorCode; message: string };
-
-export interface PeerLeftNotification {
-  roomId: string;
-  leftRole: PeerRole;
-  partnerId: string | null;
-}
-
-export interface PeerPartnerLookup {
-  targetPeerId: string;
-  senderRole: PeerRole;
 }
 
 const defaultCodeGenerator = (): string => {
@@ -47,7 +44,7 @@ const defaultCodeGenerator = (): string => {
  * In-memory P2P signaling room registry enforcing 1-to-1 room isolation,
  * collision-free pairing codes, idle TTL expiry, and anonymized telemetry.
  */
-export class RoomService {
+export class RoomService implements IRoomRegistry {
   private readonly roomsById = new Map<string, Room>();
   private readonly roomIdByCode = new Map<string, string>();
   private readonly peerLocation = new Map<

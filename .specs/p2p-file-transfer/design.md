@@ -70,33 +70,43 @@ flowchart LR
 ### 2.2 Backend Module Structure
 
 ```text
-backend/main-server/src/
-├── domain/
-│   ├── constants.ts            # MAX_FILE_SIZE_BYTES = 1_073_741_824, MAX_PEERS_PER_ROOM = 2
-│   ├── room.types.ts           # Room, PeerConnectionInfo, RoomState, RoomStatsDTO
-│   └── signaling.types.ts      # Discriminated union for WS signaling messages
-├── services/
-│   ├── room.service.ts         # In-memory RoomManager (create, join, leave, TTL cleanup, stats)
-│   └── iceConfig.service.ts    # Parses STUN/TURN envs & generates ephemeral coturn HMAC creds
-├── ws/
-│   └── signaling.server.ts     # WebSocketServer (/ws), heartbeat ping/pong, message routing
-├── controllers/
-│   └── system.controller.ts    # health, getIceConfig, getRoomStats, getLogs
-├── routes/
-│   ├── index.ts                # Aggregates /api/health, /api/ice-config, /api/rooms, /api/logs
-│   ├── system.routes.ts
-│   └── log.routes.ts
-├── config/
-│   └── env.ts                  # Validated environment configuration
-├── errors/
-│   └── errors.ts               # AppError hierarchy (400, 404, 409, 410, 500)
-├── middleware/
-│   ├── error.middleware.ts
-│   └── logger.middleware.ts
-├── utils/
-│   └── logger.ts               # Pino logger + 100-entry stdout ring buffer
-├── app.ts                      # Express app (CORS restricted to FRONTEND_URL, JSON, routes)
-└── index.ts                    # Creates http.Server, attaches Express + SignalingServer, starts TTL sweep
+backend/main-server/
+├── package.json
+├── tsconfig.json               # Typechecking (includes src/ and tests/)
+├── tsconfig.build.json         # Production build (includes src/ ONLY -> clean dist/)
+├── .env.example
+├── src/
+│   ├── domain/
+│   │   ├── constants.ts        # MAX_FILE_SIZE_BYTES = 1_073_741_824, MAX_PEERS_PER_ROOM = 2
+│   │   ├── room.types.ts       # Room, PeerConnectionInfo, RoomState, RoomStatsDTO
+│   │   └── signaling.types.ts  # Discriminated union for WS signaling messages
+│   ├── application/
+│   │   ├── ports/
+│   │   │   └── room-registry.port.ts # IRoomRegistry interface for future Redis/distributed swap
+│   │   └── services/
+│   │       ├── room.service.ts      # In-memory RoomService implementing IRoomRegistry
+│   │       └── iceConfig.service.ts # Parses STUN/TURN envs & generates ephemeral coturn HMAC creds
+│   ├── infrastructure/
+│   │   ├── config/env.ts       # Validated environment configuration
+│   │   ├── logging/logger.ts   # Pino logger + 100-entry stdout ring buffer
+│   │   └── ws/signaling.server.ts # WebSocketServer (/ws), heartbeat ping/pong, message routing
+│   ├── presentation/
+│   │   ├── controllers/
+│   │   │   └── system.controller.ts # health, getIceConfig, getRoomStats
+│   │   ├── routes/
+│   │   │   ├── index.ts        # Aggregates /api/health, /api/ice-config, /api/rooms, /api/logs
+│   │   │   ├── system.routes.ts
+│   │   │   └── log.routes.ts
+│   │   ├── middleware/
+│   │   │   ├── error.middleware.ts
+│   │   │   └── logger.middleware.ts
+│   │   └── errors/
+│   │       └── errors.ts       # AppError hierarchy (400, 404, 409, 410, 500)
+│   ├── app.ts                  # Express app composition root
+│   └── index.ts                # Creates http.Server, attaches Express + SignalingServer, starts TTL sweep
+└── tests/
+    ├── unit/                   # room.service.test.ts, iceConfig.service.test.ts
+    └── integration/            # signaling.server.test.ts
 ```
 
 ### 2.3 Room Lifecycle & Pairing (`RoomService`)
@@ -156,9 +166,32 @@ All WebSocket frames are UTF-8 JSON capped at `64 KB` max payload size (`maxPayl
 
 ---
 
-## 3. Frontend Design (`frontend/src`)
+## 3. Frontend Design (`frontend/`)
 
-### 3.1 File Size & Framing Protocol (`src/p2p/protocol.ts`)
+### 3.0 Feature-Sliced Folder Architecture
+```text
+frontend/
+├── src/
+│   ├── app/                    # App.tsx router & root layout
+│   ├── pages/                  # Route entrypoints: SenderPage, ReceiverPage, AdminPage
+│   ├── features/
+│   │   ├── transfer/
+│   │   │   ├── domain/         # protocol.ts (1 GB invariants, framing, sanitizeFileName)
+│   │   │   ├── infrastructure/ # SignalingClient.ts, PeerTransferEngine.ts, FileWriterAdapter.ts
+│   │   │   ├── hooks/          # usePeerSender.ts, usePeerReceiver.ts
+│   │   │   └── components/     # Dropzone, PairingCard, TransferProgress, ConnectionBadge
+│   │   └── admin/
+│   │       ├── hooks/          # useRoomStats.ts, useLiveLogs.ts
+│   │       └── components/     # DashboardStats, SignalingStatus, ActiveRoomsList, LiveLogs
+│   └── shared/
+│       ├── config/api.ts
+│       ├── components/BrandHeader.tsx
+│       └── utils/formatBytes.ts
+└── tests/
+    └── unit/                   # protocol.test.ts, signalingClient.test.ts, peerTransferEngine.test.ts
+```
+
+### 3.1 File Size & Framing Protocol (`src/features/transfer/domain/protocol.ts`)
 - **Constants:**
   - `MAX_FILE_SIZE_BYTES = 1024 * 1024 * 1024` (`1,073,741,824` bytes = `1 GB`)
   - `CHUNK_SIZE = 64 * 1024` (`65,536` bytes = `64 KB`)
@@ -175,7 +208,7 @@ All WebSocket frames are UTF-8 JSON capped at `64 KB` max payload size (`maxPayl
 - **Filename Sanitization (`sanitizeFileName`):**
   - Strips directory components (`/`, `\`), removes `..`, removes ASCII control characters (`0x00–0x1F`), falls back to `"aerodrop-file"` if empty, and caps length at 200 characters.
 
-### 3.2 WebRTC Transfer Engine (`src/p2p/PeerTransferEngine.ts`)
+### 3.2 WebRTC Transfer Engine (`src/features/transfer/infrastructure/PeerTransferEngine.ts`)
 
 ```mermaid
 sequenceDiagram
@@ -219,27 +252,27 @@ sequenceDiagram
   - Periodically queries `pc.getStats()` while connected to inspect the active nominated `candidate-pair` and reports `"direct"` (`host` / `srflx` / `prflx`) vs `"relay"` (`relay` via TURN) to the UI.
 
 ### 3.3 Frontend Component & Route Updates
-- **`/` ([`Upload.tsx`](file:///d:/My-Projects/PERN%20Stack/aerodrop/frontend/src/components/Upload.tsx) refactored for P2P):**
-  - Keeps AeroDrop's glassmorphic card & Framer Motion visual identity.
+- **`/` (`src/pages/SenderPage.tsx`):**
+  - Keeps AeroDrop's glassmorphic card & Framer Motion visual identity using `features/transfer/components/*` and `usePeerSender`.
   - Shows `"Up to 1 GB • Direct P2P (Zero Server Storage)"`.
   - Validates `file.size > 0 && file.size <= MAX_FILE_SIZE_BYTES` immediately on selection.
   - Displays **"Send File"** vs **"Receive with Code"** mode switch so User B can enter a 6-character code right from `/`.
   - Once room is created, shows shareable link (`/receive/:roomId`) + 6-character code, peer connection status badge, live progress bar, speed (`MB/s`), ETA, and **Cancel Transfer** button.
-- **`/receive/:id` & `/file/:id` ([`FileDownload.tsx`](file:///d:/My-Projects/PERN%20Stack/aerodrop/frontend/src/components/FileDownload.tsx) refactored for P2P):**
-  - Connects to `/ws`, joins room by URL `:id`, completes WebRTC handshake, validates incoming `FILE_META` (`<= 1 GB`), shows sanitized filename, size, and connection mode badge (`Direct P2P` / `TURN Relay`).
+- **`/receive/:id` & `/file/:id` (`src/pages/ReceiverPage.tsx`):**
+  - Uses `usePeerReceiver` to connect to `/ws`, join room by URL `:id`, complete WebRTC handshake, validate incoming `FILE_META` (`<= 1 GB`), and display sanitized filename, size, and connection mode badge (`Direct P2P` / `TURN Relay`).
   - **Accept & Download** button invokes `showSaveFilePicker` (where supported) inside the click handler and sends `ACCEPT` to Sender.
   - **Decline** sends `DECLINE` and closes session cleanly.
-- **`/admin-1822` (Updated Observability Dashboard):**
-  - [`DashboardStats.tsx`](file:///d:/My-Projects/PERN%20Stack/aerodrop/frontend/src/components/DashboardStats.tsx): Active Rooms, Waiting Rooms, Paired Transfers, Connected Peers (`/api/rooms/stats`).
-  - [`NodeStatus.tsx`](file:///d:/My-Projects/PERN%20Stack/aerodrop/frontend/src/components/NodeStatus.tsx): Signaling Server health (`/api/health`) and Configured ICE Servers summary (`/api/ice-config`).
-  - [`FileList.tsx`](file:///d:/My-Projects/PERN%20Stack/aerodrop/frontend/src/components/FileList.tsx): Active anonymized signaling rooms table/cards (no filenames).
-  - [`LiveLogs.tsx`](file:///d:/My-Projects/PERN%20Stack/aerodrop/frontend/src/components/LiveLogs.tsx): Re-enabled on `/admin-1822` to display live signaling logs (`/api/logs`).
+- **`/admin-1822` (`src/pages/AdminPage.tsx`):**
+  - `DashboardStats.tsx`: Active Rooms, Waiting Rooms, Paired Transfers, Connected Peers (`/api/rooms/stats`).
+  - `SignalingStatus.tsx`: Signaling Server health (`/api/health`) and Configured ICE Servers summary (`/api/ice-config`).
+  - `ActiveRoomsList.tsx`: Active anonymized signaling rooms table/cards (no filenames).
+  - `LiveLogs.tsx`: Re-enabled on `/admin-1822` to display live signaling logs (`/api/logs`).
 
 ---
 
-## 4. Docker & `coturn` Configuration
+## 4. Docker & `coturn` Configuration (`infra/`)
 
-[`backend/docker-compose.yml`](file:///d:/My-Projects/PERN%20Stack/aerodrop/backend/docker-compose.yml) and [`backend/docker-compose.dev.yml`](file:///d:/My-Projects/PERN%20Stack/aerodrop/backend/docker-compose.dev.yml) will be updated to run:
+[`infra/docker-compose.yml`](file:///d:/My-Projects/PERN%20Stack/aerodrop/infra/docker-compose.yml) and [`infra/docker-compose.dev.yml`](file:///d:/My-Projects/PERN%20Stack/aerodrop/infra/docker-compose.dev.yml) (replacing the legacy `backend/docker-compose*.yml` files) will run:
 1. **`main-server`**: Exposes `2000:2000`, receives `STUN_URLS`, `TURN_URLS`, `TURN_SECRET`, `FRONTEND_URL`, `ROOM_IDLE_TTL_MS`.
 2. **`coturn`**: Official `coturn/coturn:4.6-alpine` (or `coturn/coturn:latest`), exposes `3478:3478/tcp`, `3478:3478/udp`, and configurable relay port range (e.g., `49152-49200:49152-49200/udp` for local/Docker testing), configured with `--use-auth-secret` and `--static-auth-secret=${TURN_SECRET}` (no hardcoded secrets in compose files; sourced from `.env` / `.env.example`).
 

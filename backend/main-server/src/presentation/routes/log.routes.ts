@@ -1,5 +1,5 @@
 import express from "express";
-import { getLogs } from "../utils/logger";
+import { getLogs } from "../../infrastructure/logging/logger";
 
 const router = express.Router();
 
