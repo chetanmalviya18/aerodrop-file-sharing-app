@@ -1,8 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import BrandHeader from "../shared/components/BrandHeader";
 import { formatBytes } from "../shared/utils/formatBytes";
+import {
+  CHUNK_SIZE,
+  computeTotalChunks,
+} from "../features/transfer/domain/protocol";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
 import FileDropzone from "../features/transfer/components/FileDropzone";
 import PairingCard from "../features/transfer/components/PairingCard";
@@ -85,13 +89,12 @@ export default function SenderPage() {
             </div>
           )}
 
-          <AnimatePresence mode="wait">
-            {mode === "receive" && !isSessionActive ? (
+          {mode === "receive" && !isSessionActive ? (
               <motion.form
                 key="receive-code-form"
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.15 }}
                 onSubmit={handleJoinByCode}
                 className="space-y-4"
               >
@@ -131,9 +134,9 @@ export default function SenderPage() {
             ) : status === "idle" ? (
               <motion.div
                 key="sender-select"
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 12 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.15 }}
               >
                 <FileDropzone
                   file={selectedFile}
@@ -188,13 +191,21 @@ export default function SenderPage() {
             ) : status === "transferring" ? (
               <motion.div
                 key="sender-transferring"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.12 }}
               >
                 <ConnectionBadge mode={connectionMode} detail={statusDetail} />
                 <TransferProgress
                   fileName={selectedFile?.name ?? "File"}
+                  direction="sending"
                   progress={progress}
+                  totalBytesFallback={selectedFile?.size}
+                  totalChunksFallback={
+                    selectedFile
+                      ? computeTotalChunks(selectedFile.size, CHUNK_SIZE)
+                      : 0
+                  }
                   onCancel={() => void cancelTransfer()}
                 />
               </motion.div>
@@ -264,7 +275,6 @@ export default function SenderPage() {
                 </button>
               </motion.div>
             )}
-          </AnimatePresence>
         </div>
       </div>
     </div>

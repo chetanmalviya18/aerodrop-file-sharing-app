@@ -11,6 +11,6 @@
   - **Details:** Extend `TransferProgressSnapshot` (`chunksTransferred`, `totalChunks`), emit immediate `0%` snapshots in `acceptIncomingFile()` and `streamFileChunks()`, serialize `writeSink.write()` onto `receiverWriteChain` so `COMPLETE` awaits all writes without counter races, and add unit tests in `frontend/tests/unit/peerTransferEngine.test.ts`.
   - **Verification:** `npm test` and `npx tsc -b` pass in `frontend/`.
 
-- [ ] [TASK-1.2] Add pulsing receiving/sending status badge, dynamic progress bar, and instant state mount in `TransferProgress.tsx`, `ReceiverPage.tsx`, and `SenderPage.tsx`
+- [x] [TASK-1.2] Add pulsing receiving/sending status badge, dynamic progress bar, and instant state mount in `TransferProgress.tsx`, `ReceiverPage.tsx`, and `SenderPage.tsx`
   - **Details:** Add `direction`, `totalBytesFallback`, and `totalChunksFallback` props to `TransferProgress.tsx` with pulsing active status pill, animated dynamic bar (even at `0%`), and chunk count display; remove `<AnimatePresence mode="wait">` exit delay in `ReceiverPage.tsx` and `SenderPage.tsx`.
   - **Verification:** `npm test`, `npm run lint`, and `npm run build` pass in `frontend/`.

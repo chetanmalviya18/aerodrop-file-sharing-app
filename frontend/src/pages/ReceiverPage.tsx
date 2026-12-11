@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import BrandHeader from "../shared/components/BrandHeader";
 import { formatBytes } from "../shared/utils/formatBytes";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
@@ -47,13 +47,12 @@ export default function ReceiverPage() {
           subtitle="Direct encrypted peer-to-peer receive session."
         />
 
-        <AnimatePresence mode="wait">
           {(status === "connecting" || status === "idle") && (
             <motion.div
               key="receiver-connecting"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               className="py-6"
             >
               <ConnectionBadge mode={connectionMode} detail={statusDetail} />
@@ -70,9 +69,9 @@ export default function ReceiverPage() {
           {status === "awaiting-acceptance" && fileMeta && (
             <motion.div
               key="receiver-consent"
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
             >
               <ConnectionBadge mode={connectionMode} detail={statusDetail} />
 
@@ -141,14 +140,18 @@ export default function ReceiverPage() {
           {status === "transferring" && (
             <motion.div
               key="receiver-transferring"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.12 }}
               className="text-left"
             >
               <ConnectionBadge mode={connectionMode} detail={statusDetail} />
               <TransferProgress
                 fileName={fileMeta?.fileName ?? "Incoming file"}
+                direction="receiving"
                 progress={progress}
+                totalBytesFallback={fileMeta?.fileSize}
+                totalChunksFallback={fileMeta?.totalChunks}
                 onCancel={() => void cancelTransfer()}
                 actionLabel="Cancel Download"
               />
@@ -227,7 +230,6 @@ export default function ReceiverPage() {
               </Link>
             </motion.div>
           )}
-        </AnimatePresence>
       </motion.div>
     </div>
   );
