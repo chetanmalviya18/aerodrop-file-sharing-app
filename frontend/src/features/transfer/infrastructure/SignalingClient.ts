@@ -108,6 +108,7 @@ export class SignalingClient {
   private readonly wsUrl: string;
   private readonly socketFactory: (url: string) => WebSocketLike;
   private socket: WebSocketLike | null = null;
+  private disposed = false;
   private readonly listeners = new Map<
     keyof SignalingEventMap,
     Set<(payload: never) => void>
@@ -146,6 +147,9 @@ export class SignalingClient {
   }
 
   connect(): Promise<void> {
+    if (this.disposed) {
+      return Promise.reject(new Error("SignalingClient has been disposed."));
+    }
     if (this.isConnected) {
       return Promise.resolve();
     }
@@ -156,6 +160,15 @@ export class SignalingClient {
       this.socket = ws;
 
       ws.onopen = () => {
+        if (this.disposed) {
+          ws.close(1000, "Client disposed");
+          this.socket = null;
+          if (!settled) {
+            settled = true;
+            reject(new Error("SignalingClient has been disposed."));
+          }
+          return;
+        }
         settled = true;
         this.emit("open", undefined);
         resolve();
@@ -229,6 +242,7 @@ export class SignalingClient {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.disconnect();
     this.listeners.clear();
   }

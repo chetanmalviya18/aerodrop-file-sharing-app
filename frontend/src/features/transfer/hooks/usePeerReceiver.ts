@@ -89,11 +89,13 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
 
       await engine.acceptIncomingFile(sink);
     } catch (err) {
-      setErrorMessage(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Unable to initialize file download.",
-      );
+          : "Unable to initialize file download.";
+      setErrorMessage(msg);
+      setStatus("error");
+      setStatusDetail(msg);
     } finally {
       setStartingDownload(false);
     }

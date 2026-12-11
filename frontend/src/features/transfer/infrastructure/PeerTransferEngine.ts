@@ -191,6 +191,7 @@ export class PeerTransferEngine {
 
   private transferStartTimeMs = 0;
   private lastProgressEmitMs = 0;
+  private lastEmittedPercent = -1;
 
   constructor(options: PeerTransferEngineOptions) {
     this.signaling = options.signaling;
@@ -200,7 +201,7 @@ export class PeerTransferEngine {
       ((config) =>
         new RTCPeerConnection(config) as unknown as PeerConnectionLike);
     this.now = options.now ?? (() => Date.now());
-    this.progressIntervalMs = options.progressIntervalMs ?? 150;
+    this.progressIntervalMs = options.progressIntervalMs ?? 50;
     this.statsPollIntervalMs = options.statsPollIntervalMs ?? 2000;
     this.callbacks = options.callbacks ?? {};
   }
@@ -226,12 +227,16 @@ export class PeerTransferEngine {
 
     try {
       const iceServers = await this.iceServersProvider();
+      if (this.aborted) return;
+
       await this.signaling.connect();
+      if (this.aborted) return;
 
       this.bindSenderSignaling(iceServers);
       this.setStatus("waiting-for-peer", "Waiting for receiver to join...");
       this.signaling.createRoom();
     } catch (err) {
+      if (this.aborted) return;
       this.failTransfer(
         err instanceof Error ? err.message : "Failed to start transfer session.",
       );
@@ -250,12 +255,16 @@ export class PeerTransferEngine {
 
     try {
       const iceServers = await this.iceServersProvider();
+      if (this.aborted) return;
+
       await this.signaling.connect();
+      if (this.aborted) return;
 
       this.bindReceiverSignaling(iceServers);
       this.setStatus("connecting", "Joining transfer room...");
       this.signaling.joinRoom(trimmed);
     } catch (err) {
+      if (this.aborted) return;
       this.failTransfer(
         err instanceof Error ? err.message : "Failed to join transfer room.",
       );
@@ -279,6 +288,7 @@ export class PeerTransferEngine {
     this.receiverWriteChain = Promise.resolve();
     this.transferStartTimeMs = this.now();
     this.lastProgressEmitMs = 0;
+    this.lastEmittedPercent = -1;
     this.setStatus("transferring", "Receiving file...");
     this.emitProgress(
       0,
@@ -456,9 +466,12 @@ export class PeerTransferEngine {
       this.attachSenderDataChannel(dc, this.senderFile);
 
       const offer = await pc.createOffer();
+      if (this.aborted) return;
       await pc.setLocalDescription(offer);
+      if (this.aborted) return;
       this.signaling.sendOffer(this.roomId, offer);
     } catch (err) {
+      if (this.aborted) return;
       this.failTransfer(
         err instanceof Error ? err.message : "Failed to create WebRTC offer.",
       );
@@ -469,7 +482,7 @@ export class PeerTransferEngine {
     iceServers: RTCIceServer[],
     offer: RTCSessionDescriptionInit,
   ): Promise<void> {
-    if (!this.roomId) return;
+    if (!this.roomId || this.aborted) return;
 
     try {
       const pc = this.createPeerConnection(iceServers);
@@ -478,13 +491,18 @@ export class PeerTransferEngine {
       };
 
       await pc.setRemoteDescription(offer);
+      if (this.aborted) return;
       this.remoteDescriptionSet = true;
       await this.flushPendingIceCandidates();
+      if (this.aborted) return;
 
       const answer = await pc.createAnswer();
+      if (this.aborted) return;
       await pc.setLocalDescription(answer);
+      if (this.aborted) return;
       this.signaling.sendAnswer(this.roomId, answer);
     } catch (err) {
+      if (this.aborted) return;
       this.failTransfer(
         err instanceof Error ? err.message : "Failed to answer WebRTC offer.",
       );
@@ -494,12 +512,14 @@ export class PeerTransferEngine {
   private async handleRemoteAnswer(
     answer: RTCSessionDescriptionInit,
   ): Promise<void> {
-    if (!this.pc) return;
+    if (!this.pc || this.aborted) return;
     try {
       await this.pc.setRemoteDescription(answer);
+      if (this.aborted) return;
       this.remoteDescriptionSet = true;
       await this.flushPendingIceCandidates();
     } catch (err) {
+      if (this.aborted) return;
       this.failTransfer(
         err instanceof Error ? err.message : "Failed to apply peer answer.",
       );
@@ -745,6 +765,17 @@ export class PeerTransferEngine {
     expectedChunks: number,
     expectedBytes: number,
   ): Promise<void> {
+    if (!this.writeSink || !this.incomingMeta || this.aborted) return;
+
+    this.emitProgress(
+      this.receivedBytes,
+      this.incomingMeta.fileSize,
+      this.receivedChunks,
+      this.incomingMeta.totalChunks,
+      true,
+    );
+    this.setStatus("transferring", "Saving file to disk...");
+
     await this.receiverWriteChain;
     if (!this.writeSink || !this.incomingMeta || this.aborted) return;
 
@@ -787,6 +818,7 @@ export class PeerTransferEngine {
     let sentChunks = 0;
     this.transferStartTimeMs = this.now();
     this.lastProgressEmitMs = 0;
+    this.lastEmittedPercent = -1;
     this.emitProgress(0, file.size, 0, totalChunks, true);
 
     try {
@@ -875,21 +907,27 @@ export class PeerTransferEngine {
     totalChunks: number,
     force = false,
   ): void {
+    const percent =
+      totalBytes > 0
+        ? Math.min(100, Math.round((bytesTransferred * 100) / totalBytes))
+        : 0;
+
     const currentMs = this.now();
-    if (!force && currentMs - this.lastProgressEmitMs < this.progressIntervalMs) {
+    if (
+      !force &&
+      currentMs - this.lastProgressEmitMs < this.progressIntervalMs &&
+      percent - this.lastEmittedPercent < 2
+    ) {
       return;
     }
     this.lastProgressEmitMs = currentMs;
+    this.lastEmittedPercent = percent;
 
     const elapsedSec = Math.max((currentMs - this.transferStartTimeMs) / 1000, 0.001);
     const speedBytesPerSec = bytesTransferred / elapsedSec;
     const remainingBytes = Math.max(totalBytes - bytesTransferred, 0);
     const etaSeconds =
       speedBytesPerSec > 0 ? Math.ceil(remainingBytes / speedBytesPerSec) : null;
-    const percent =
-      totalBytes > 0
-        ? Math.min(100, Math.round((bytesTransferred * 100) / totalBytes))
-        : 0;
 
     this.callbacks.onProgress?.({
       bytesTransferred,
@@ -944,6 +982,8 @@ export class PeerTransferEngine {
     this.receivedBytes = 0;
     this.receivedChunks = 0;
     this.receiverWriteChain = Promise.resolve();
+    this.lastProgressEmitMs = 0;
+    this.lastEmittedPercent = -1;
     this.remoteDescriptionSet = false;
     this.pendingIceCandidates.length = 0;
   }
