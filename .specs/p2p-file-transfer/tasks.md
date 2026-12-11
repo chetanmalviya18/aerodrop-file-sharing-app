@@ -47,7 +47,7 @@
   - **Details:** Add `vitest` (and `jsdom` if needed) to `frontend/package.json`; create `frontend/src/features/transfer/domain/protocol.ts` defining `MAX_FILE_SIZE_BYTES` (`1,073,741,824`), `CHUNK_SIZE` (`65,536`), DataChannel control message types (`FILE_META`, `ACCEPT`, `DECLINE`, `CANCEL`, `COMPLETE`, `ERROR`), `validateFileSize()`, and `sanitizeFileName()`. Add unit tests in `frontend/tests/unit/protocol.test.ts`.
   - **Verification:** `npm test` passes all boundary and sanitization tests.
 
-- [ ] [TASK-3.2] Implement `src/features/transfer/infrastructure/SignalingClient.ts` with unit tests
+- [x] [TASK-3.2] Implement `src/features/transfer/infrastructure/SignalingClient.ts` with unit tests
   - **Details:** Create typed WebSocket signaling client deriving `ws://` / `wss://` URL from `VITE_WS_URL` / `VITE_API_BASE_URL`, supporting `createRoom`, `joinRoom`, `sendOffer`, `sendAnswer`, `sendIceCandidate`, `leaveRoom`, and typed listener cleanup. Add unit tests in `frontend/tests/unit/signalingClient.test.ts`.
   - **Verification:** `npm test` passes all `SignalingClient` tests.
 
