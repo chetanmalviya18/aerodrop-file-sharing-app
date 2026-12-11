@@ -15,56 +15,75 @@ export default function SignalingStatus({
     Array.isArray(entry.urls) ? entry.urls : [entry.urls],
   );
   const stunCount = allUrls.filter((u) => u.startsWith("stun:")).length;
-  const turnCount = allUrls.filter((u) => u.startsWith("turn:") || u.startsWith("turns:")).length;
+  const turnCount = allUrls.filter(
+    (u) => u.startsWith("turn:") || u.startsWith("turns:"),
+  ).length;
 
   return (
-    <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6">
+    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 mb-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-lg font-bold text-slate-800">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           Signaling & NAT Traversal
         </h2>
         <span
-          className={`px-3 py-1 rounded-full text-xs font-bold ${
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-mono font-medium ${
             signalingUp === null
-              ? "bg-slate-100 text-slate-600"
+              ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
               : signalingUp
-                ? "bg-emerald-100 text-emerald-700"
-                : "bg-red-100 text-red-700"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+                : "border-red-500/30 bg-red-500/10 text-red-500"
           }`}
         >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              signalingUp === null
+                ? "bg-[var(--text-muted)]"
+                : signalingUp
+                  ? "bg-emerald-500"
+                  : "bg-red-500"
+            }`}
+          />
           {signalingUp === null
-            ? "Checking..."
+            ? "CHECKING"
             : signalingUp
-              ? "Signaling Server: UP"
-              : "Signaling Server: DOWN"}
+              ? "SIGNALING UP"
+              : "SIGNALING DOWN"}
         </span>
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-3 text-sm">
-        <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <p className="text-xs text-slate-500 font-medium">STUN Servers</p>
-          <p className="font-bold text-slate-800 mt-0.5">{stunCount} active</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <p className="text-xs text-slate-500 font-medium">TURN Relays</p>
-          <p className="font-bold text-slate-800 mt-0.5">
-            {turnCount > 0 ? `${turnCount} configured` : "Direct STUN only"}
+      <div className="grid sm:grid-cols-3 gap-3">
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            STUN Servers
+          </p>
+          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1">
+            {stunCount} active
           </p>
         </div>
-        <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <p className="text-xs text-slate-500 font-medium">Max P2P File Size</p>
-          <p className="font-bold text-slate-800 mt-0.5">
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            TURN Relays
+          </p>
+          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1">
+            {turnCount > 0 ? `${turnCount} configured` : "STUN only"}
+          </p>
+        </div>
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            Max P2P Size
+          </p>
+          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
             {formatBytes(maxFileSizeBytes)}
           </p>
         </div>
       </div>
 
       {allUrls.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {allUrls.map((url) => (
             <span
               key={url}
-              className="text-xs font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md"
+              className="text-[11px] font-mono border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] px-2 py-0.5 rounded-md"
             >
               {url}
             </span>

@@ -15,6 +15,6 @@
   - **Details:** Replace pastel gradients, glassmorphism blobs, and tilted sticker cards with crisp `1px` hairline-bordered surfaces, monospace telemetry, `6px` precision progress bar, and clean Obsidian/Light theme support inside `AppShell`.
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend/`.
 
-- [ ] [TASK-1.3] Restyle `AdminPage.tsx` & `features/admin/components/*` and run full verification suite
+- [x] [TASK-1.3] Restyle `AdminPage.tsx` & `features/admin/components/*` and run full verification suite
   - **Details:** Restyle `AdminPage.tsx`, `DashboardStats.tsx`, `SignalingStatus.tsx`, `ActiveRoomsList.tsx`, and `LiveLogs.tsx` using `AppShell` (`maxWidth="lg"`) and shared theme tokens; run full `npm test`, `npm run lint`, and `npm run build` in `frontend/`.
   - **Verification:** All tests, ESLint checks, and Vite production build pass cleanly.
