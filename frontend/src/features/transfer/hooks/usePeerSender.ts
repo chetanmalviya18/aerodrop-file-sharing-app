@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchIceServers } from "../../../shared/config/api";
-import { validateFileSize } from "../domain/protocol";
+import {
+  buildSelectionFromEntries,
+  buildSelectionFromFiles,
+  type BundleEntry,
+  type SelectedTransferPayload,
+} from "../domain/bundle";
 import {
   PeerTransferEngine,
   type ConnectionRouteMode,
@@ -8,6 +13,11 @@ import {
   type TransferStatus,
 } from "../infrastructure/PeerTransferEngine";
 import { SignalingClient } from "../infrastructure/SignalingClient";
+import {
+  PackagingCancelledError,
+  packageBundleToZipFile,
+  type ZipPackagingProgress,
+} from "../infrastructure/ZipBundler";
 
 export interface SenderRoomInfo {
   roomId: string;
@@ -17,9 +27,16 @@ export interface SenderRoomInfo {
 
 export function usePeerSender() {
   const engineRef = useRef<PeerTransferEngine | null>(null);
+  const packagingAbortRef = useRef<AbortController | null>(null);
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selection, setSelection] = useState<SelectedTransferPayload | null>(
+    null,
+  );
+  const [activeFile, setActiveFile] = useState<File | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [isPackaging, setIsPackaging] = useState(false);
+  const [packagingProgress, setPackagingProgress] =
+    useState<ZipPackagingProgress | null>(null);
   const [status, setStatus] = useState<TransferStatus>("idle");
   const [statusDetail, setStatusDetail] = useState<string>("");
   const [roomInfo, setRoomInfo] = useState<SenderRoomInfo | null>(null);
@@ -32,38 +49,114 @@ export function usePeerSender() {
 
   useEffect(() => {
     return () => {
+      packagingAbortRef.current?.abort();
       engineRef.current?.dispose();
       engineRef.current = null;
     };
   }, []);
 
-  const selectFile = useCallback((file: File | null) => {
-    if (!file) {
-      setSelectedFile(null);
+  const applyValidationResult = useCallback(
+    (res: ReturnType<typeof buildSelectionFromEntries>) => {
+      if (!res.ok) {
+        setSelection(null);
+        setActiveFile(null);
+        setValidationError(res.reason);
+        return;
+      }
+
       setValidationError(null);
-      return;
-    }
+      setErrorMessage(null);
+      setSelection(res.selection);
+      setActiveFile(
+        res.selection.kind === "single" ? res.selection.file : null,
+      );
+    },
+    [],
+  );
 
-    const validation = validateFileSize(file.size);
-    if (!validation.valid) {
-      setSelectedFile(null);
-      setValidationError(validation.reason);
-      return;
-    }
+  const selectFiles = useCallback(
+    (files: File[], fromFolderInput = false) => {
+      if (files.length === 0) {
+        setSelection(null);
+        setActiveFile(null);
+        setValidationError(null);
+        return;
+      }
+      applyValidationResult(buildSelectionFromFiles(files, fromFolderInput));
+    },
+    [applyValidationResult],
+  );
 
+  const selectDroppedEntries = useCallback(
+    (
+      entries: BundleEntry[],
+      options: { forceBundle?: boolean; archiveNameHint?: string | null } = {},
+    ) => {
+      applyValidationResult(buildSelectionFromEntries(entries, options));
+    },
+    [applyValidationResult],
+  );
+
+  const clearSelection = useCallback(() => {
+    setSelection(null);
+    setActiveFile(null);
     setValidationError(null);
-    setErrorMessage(null);
-    setSelectedFile(file);
   }, []);
 
   const startSharing = useCallback(async () => {
-    if (!selectedFile) return;
+    if (!selection) return;
 
+    packagingAbortRef.current?.abort();
     engineRef.current?.dispose();
     setErrorMessage(null);
+    setValidationError(null);
     setProgress(null);
     setRoomInfo(null);
     setConnectionMode("unknown");
+
+    let fileToSend: File;
+    if (selection.kind === "single") {
+      fileToSend = selection.file;
+    } else {
+      const controller = new AbortController();
+      packagingAbortRef.current = controller;
+      setIsPackaging(true);
+      setPackagingProgress({
+        percent: 0,
+        currentFile: selection.archiveName,
+      });
+
+      try {
+        fileToSend = await packageBundleToZipFile(
+          selection.entries,
+          selection.archiveName,
+          {
+            signal: controller.signal,
+            onProgress: (snap) => setPackagingProgress(snap),
+          },
+        );
+      } catch (err) {
+        setIsPackaging(false);
+        setPackagingProgress(null);
+        packagingAbortRef.current = null;
+
+        if (err instanceof PackagingCancelledError) {
+          setStatus("idle");
+          return;
+        }
+
+        const msg =
+          err instanceof Error ? err.message : "Failed to package folder.";
+        setValidationError(msg);
+        return;
+      }
+
+      setIsPackaging(false);
+      setPackagingProgress(null);
+      packagingAbortRef.current = null;
+    }
+
+    setActiveFile(fileToSend);
 
     const engine = new PeerTransferEngine({
       signaling: new SignalingClient(),
@@ -89,18 +182,24 @@ export function usePeerSender() {
     });
 
     engineRef.current = engine;
-    await engine.startSender(selectedFile);
-  }, [selectedFile]);
+    await engine.startSender(fileToSend);
+  }, [selection]);
 
   const cancelTransfer = useCallback(async () => {
+    packagingAbortRef.current?.abort();
     await engineRef.current?.cancel("Transfer cancelled by sender.");
   }, []);
 
   const reset = useCallback(() => {
+    packagingAbortRef.current?.abort();
+    packagingAbortRef.current = null;
     engineRef.current?.dispose();
     engineRef.current = null;
-    setSelectedFile(null);
+    setSelection(null);
+    setActiveFile(null);
     setValidationError(null);
+    setIsPackaging(false);
+    setPackagingProgress(null);
     setStatus("idle");
     setStatusDetail("");
     setRoomInfo(null);
@@ -110,15 +209,20 @@ export function usePeerSender() {
   }, []);
 
   return {
-    selectedFile,
+    selection,
+    activeFile,
     validationError,
+    isPackaging,
+    packagingProgress,
     status,
     statusDetail,
     roomInfo,
     progress,
     connectionMode,
     errorMessage,
-    selectFile,
+    selectFiles,
+    selectDroppedEntries,
+    clearSelection,
     startSharing,
     cancelTransfer,
     reset,

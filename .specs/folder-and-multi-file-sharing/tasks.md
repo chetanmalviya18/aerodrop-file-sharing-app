@@ -13,5 +13,5 @@
 - [x] [TASK-1.2] Implement streaming `src/features/transfer/infrastructure/ZipBundler.ts` with unit tests (`tests/unit/zipBundler.test.ts`)
   - **Details:** Stream `BundleEntry[]` in `256 KB` slices through `fflate` (`ZipPassThrough` for pre-compressed media/archives and `ZipDeflate` level 1 for compressible files), report progress `(percent, currentFile)`, support `AbortSignal` cancellation, and verify zipped output structure/bytes via `fflate.unzipSync` in unit tests.
 
-- [ ] [TASK-1.3] Update `usePeerSender.ts`, `FileDropzone.tsx`, and `SenderPage.tsx` for folder/multi-file picking, drag-and-drop, and packaging UI
+- [x] [TASK-1.3] Update `usePeerSender.ts`, `FileDropzone.tsx`, and `SenderPage.tsx` for folder/multi-file picking, drag-and-drop, and packaging UI
   - **Details:** Add `multiple` file selection, a **Select Folder** (`webkitdirectory`) control, recursive folder drag-and-drop, bundle summary preview, and live cancelable packaging progress in `SenderPage.tsx`; run full `npm test`, `npm run lint`, and `npm run build` in `frontend/`.
