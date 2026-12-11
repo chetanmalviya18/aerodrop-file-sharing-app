@@ -23,7 +23,7 @@
   - **Details:** Create `src/services/room.service.ts` supporting `createRoom`, collision-free 6-char pairing code generation, `joinRoom` by `roomId` or `code` with `ROOM_FULL` / `ROOM_NOT_FOUND` guards, `leaveRoom` / disconnect cleanup, idle TTL sweep, and anonymized `getStats()` DTOs. Add unit tests in `src/services/__tests__/room.service.test.ts`.
   - **Verification:** `npm test` passes all `RoomService` tests.
 
-- [ ] [TASK-1.4] Implement `IceConfigService` with ephemeral `coturn` HMAC credentials and unit tests
+- [x] [TASK-1.4] Implement `IceConfigService` with ephemeral `coturn` HMAC credentials and unit tests
   - **Details:** Create `src/services/iceConfig.service.ts` to parse `STUN_URLS` / `TURN_URLS`, generate time-limited HMAC-SHA1 `coturn` credentials when `TURN_SECRET` is configured (or fallback to static env credentials), and return `{ iceServers, maxFileSizeBytes }`. Add unit tests in `src/services/__tests__/iceConfig.service.test.ts`.
   - **Verification:** `npm test` passes all `IceConfigService` tests.
 
