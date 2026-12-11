@@ -63,7 +63,7 @@
   - **Details:** Build `src/shared/` (`config/api.ts`, `utils/formatBytes.ts`, `components/BrandHeader.tsx`), `src/features/transfer/hooks/usePeerSender.ts`, transfer UI subcomponents, and `src/pages/SenderPage.tsx` enforcing `1 GB` max file validation, "Send File" vs. "Receive with Code" tabs on `/`, shareable `/receive/:roomId` link + 6-character pairing code, live peer/transfer progress, speed/ETA, and cancel support (removing legacy `Upload.tsx`).
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend`.
 
-- [ ] [TASK-4.2] Implement `ReceiverPage.tsx` (`/receive/:id` & `/file/:id`), `usePeerReceiver`, and update `src/app/App.tsx` routing
+- [x] [TASK-4.2] Implement `ReceiverPage.tsx` (`/receive/:id` & `/file/:id`), `usePeerReceiver`, and update `src/app/App.tsx` routing
   - **Details:** Build `src/features/transfer/hooks/usePeerReceiver.ts`, `src/pages/ReceiverPage.tsx`, and `src/app/App.tsx` (updating `main.tsx`) to join room via `:id`, validate incoming `FILE_META` (`<= 1 GB`), display sanitized filename/size and connection mode badge, provide **Accept & Download** (triggering `showSaveFilePicker` inside the click gesture), **Decline**, and **Cancel** actions, and handle `ROOM_NOT_FOUND`, `ROOM_FULL`, and `Sender Disconnected` states cleanly (removing legacy `FileDownload.tsx`).
   - **Verification:** `npx tsc -b` and `npm run lint` pass in `frontend`.
 
