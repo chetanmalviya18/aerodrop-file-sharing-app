@@ -15,7 +15,7 @@
   - **Details:** Create `SessionHistoryProvider` + `sessionHistoryContext`, `TransferTelemetryCard.tsx`, and `SessionActivityCard.tsx`; record terminal transfer outcomes in `usePeerSender` and `usePeerReceiver`; update `AppShell.tsx` (Send/Receive quick nav, no System Monitor link), `SenderPage.tsx`, and `ReceiverPage.tsx` into the 2-column dashboard layout; remove `AdminPage.tsx`, `features/admin/`, and `/admin-1822` route from `App.tsx`.
   - **Verification:** `npm test`, `npm run lint`, and `npm run build` pass in `frontend/`.
 
-- [ ] [TASK-1.3] Create standalone `admin/` React + Vite + TypeScript + Tailwind v4 app (port `5174`)
+- [x] [TASK-1.3] Create standalone `admin/` React + Vite + TypeScript + Tailwind v4 app (port `5174`)
   - **Details:** Scaffold `admin/` (`package.json`, `vite.config.ts` on port `5174`, `tsconfig*.json`, `eslint.config.js`, `index.html`, `src/index.css`, `.env.example`, `.gitignore`), `ThemeProvider` / `ThemeToggle` (Obsidian Dark default + Crisp Light toggle), `AdminShell`, `MonitorPage`, and `features/monitor/` (`useRoomStats`, `useLiveLogs`, `DashboardStats`, `SignalingStatus`, `ActiveRoomsList`, `LiveLogs`).
   - **Verification:** `npm install`, `npm run lint`, and `npm run build` pass cleanly in `admin/`.
 
