@@ -14,7 +14,12 @@ export interface IceConfigResponse {
   maxFileSizeBytes: number;
 }
 
-export async function fetchIceServers(): Promise<RTCIceServer[]> {
+export async function fetchIceConfig(): Promise<IceConfigResponse> {
   const res = await api.get<IceConfigResponse>("/ice-config");
-  return res.data.iceServers;
+  return res.data;
+}
+
+export async function fetchIceServers(): Promise<RTCIceServer[]> {
+  const config = await fetchIceConfig();
+  return config.iceServers;
 }

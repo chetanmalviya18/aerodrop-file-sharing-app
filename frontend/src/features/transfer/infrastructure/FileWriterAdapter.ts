@@ -109,7 +109,7 @@ export function createBlobFallbackSink(
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   };
 
   return {

@@ -1,5 +1,5 @@
-/** Maximum supported P2P transfer file size (1 GB). */
-export const MAX_FILE_SIZE_BYTES = 1024 * 1024 * 1024; // 1,073,741,824 bytes
+/** Maximum supported P2P transfer file size (2 GB). */
+export const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024; // 2,147,483,648 bytes
 
 /** Optimal cross-browser WebRTC RTCDataChannel binary slice size (64 KB). */
 export const CHUNK_SIZE = 64 * 1024;
@@ -25,6 +25,7 @@ export type DataChannelControlMessage =
       role: "sender" | "receiver";
       publicKey: string;
       salt?: string;
+      useShareSecret?: boolean;
     }
   | {
       type: "SEALED";
@@ -44,7 +45,21 @@ export type FileSizeValidationResult =
   | { valid: true }
   | { valid: false; reason: string };
 
-/** Validates that a file size is strictly within 1 byte .. 1 GB. */
+export function formatLimitLabel(bytes: number): string {
+  const gb = 1024 * 1024 * 1024;
+  if (bytes >= gb) {
+    const val = bytes / gb;
+    return `${Number.isInteger(val) ? val : val.toFixed(1)} GB`;
+  }
+  const mb = 1024 * 1024;
+  if (bytes >= mb) {
+    const val = bytes / mb;
+    return `${Number.isInteger(val) ? val : val.toFixed(0)} MB`;
+  }
+  return `${bytes} bytes`;
+}
+
+/** Validates that a file size is strictly within 1 byte .. configured maxBytes. */
 export function validateFileSize(
   sizeBytes: number,
   maxBytes: number = MAX_FILE_SIZE_BYTES,
@@ -58,7 +73,7 @@ export function validateFileSize(
   if (sizeBytes > maxBytes) {
     return {
       valid: false,
-      reason: "File exceeds the maximum 1 GB P2P transfer limit.",
+      reason: `File exceeds the maximum ${formatLimitLabel(maxBytes)} P2P transfer limit.`,
     };
   }
   return { valid: true };
@@ -153,11 +168,20 @@ export function parseDataChannelControlMessage(
       if (parsed.salt !== undefined && typeof parsed.salt !== "string") {
         return null;
       }
+      if (
+        parsed.useShareSecret !== undefined &&
+        typeof parsed.useShareSecret !== "boolean"
+      ) {
+        return null;
+      }
       return {
         type: "KEY_EXCHANGE",
         role: parsed.role,
         publicKey: parsed.publicKey,
         ...(parsed.salt ? { salt: parsed.salt } : {}),
+        ...(typeof parsed.useShareSecret === "boolean"
+          ? { useShareSecret: parsed.useShareSecret }
+          : {}),
       };
     }
 

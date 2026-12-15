@@ -151,7 +151,11 @@ function deriveArchiveName(
 
 export function buildSelectionFromEntries(
   entries: BundleEntry[],
-  options: { forceBundle?: boolean; archiveNameHint?: string | null } = {},
+  options: {
+    forceBundle?: boolean;
+    archiveNameHint?: string | null;
+    maxFileSizeBytes?: number;
+  } = {},
 ): SelectionValidationResult {
   if (entries.length === 0) {
     return {
@@ -161,7 +165,10 @@ export function buildSelectionFromEntries(
   }
 
   const totalSize = entries.reduce((sum, entry) => sum + entry.file.size, 0);
-  const sizeCheck = validateFileSize(totalSize, MAX_FILE_SIZE_BYTES);
+  const sizeCheck = validateFileSize(
+    totalSize,
+    options.maxFileSizeBytes ?? MAX_FILE_SIZE_BYTES,
+  );
   if (!sizeCheck.valid) {
     return { ok: false, reason: sizeCheck.reason };
   }
@@ -203,6 +210,7 @@ export function buildSelectionFromEntries(
 export function buildSelectionFromFiles(
   files: File[],
   fromFolderInput = false,
+  maxFileSizeBytes: number = MAX_FILE_SIZE_BYTES,
 ): SelectionValidationResult {
   const entries: BundleEntry[] = files.map((file) => {
     const rel =
@@ -214,7 +222,10 @@ export function buildSelectionFromFiles(
     };
   });
 
-  return buildSelectionFromEntries(entries, { forceBundle: fromFolderInput });
+  return buildSelectionFromEntries(entries, {
+    forceBundle: fromFolderInput,
+    maxFileSizeBytes,
+  });
 }
 
 function readFileEntry(entry: FileSystemFileEntryLike): Promise<File> {

@@ -4,7 +4,7 @@
   - Update `MAX_FILE_SIZE_BYTES` to `2 * 1024 * 1024 * 1024` in `backend/main-server/src/domain/constants.ts` and `backend/main-server/.env.example`.
   - Update test description in `backend/main-server/tests/unit/iceConfig.service.test.ts` and run `cd backend/main-server && npm test && npm run build`.
 
-- [ ] **[TASK-1.2] Upgrade Frontend Protocol, Bundler, Engine & Mobile Download/WakeLock**
+- [x] **[TASK-1.2] Upgrade Frontend Protocol, Bundler, Engine & Mobile Download/WakeLock**
   - Update `frontend/src/features/transfer/domain/protocol.ts` (`MAX_FILE_SIZE_BYTES = 2 GB`, dynamic `formatLimitLabel` error text).
   - Add `fetchIceConfig()` in `frontend/src/shared/config/api.ts`.
   - Pass dynamic `maxFileSizeBytes` cleanly in `bundle.ts`, `ZipBundler.ts`, and `PeerTransferEngine.ts` (`maxFileSizeBytes` option).

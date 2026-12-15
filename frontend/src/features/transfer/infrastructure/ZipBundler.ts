@@ -45,6 +45,7 @@ export interface ZipPackagingProgress {
 export interface PackageBundleOptions {
   onProgress?: (progress: ZipPackagingProgress) => void;
   signal?: AbortSignal;
+  maxFileSizeBytes?: number;
 }
 
 export class PackagingCancelledError extends Error {
@@ -175,7 +176,10 @@ export async function packageBundleToZipFile(
     type: "application/zip",
   });
 
-  const validation = validateFileSize(zipFile.size, MAX_FILE_SIZE_BYTES);
+  const validation = validateFileSize(
+    zipFile.size,
+    options.maxFileSizeBytes ?? MAX_FILE_SIZE_BYTES,
+  );
   if (!validation.valid) {
     throw new Error(validation.reason);
   }

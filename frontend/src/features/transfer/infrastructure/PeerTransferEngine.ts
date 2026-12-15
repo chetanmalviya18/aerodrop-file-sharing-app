@@ -115,6 +115,7 @@ export interface PeerTransferEngineOptions {
   progressIntervalMs?: number;
   statsPollIntervalMs?: number;
   completionAckTimeoutMs?: number;
+  maxFileSizeBytes?: number;
   callbacks?: PeerTransferCallbacks;
 }
 
@@ -180,7 +181,7 @@ export function detectConnectionRouteFromStats(
 
 /**
  * Manages the WebRTC RTCPeerConnection, RTCDataChannel framing, backpressure-controlled
- * 64 KB chunk streaming (up to 1 GB), receiver consent, and transfer cancellation.
+ * 64 KB chunk streaming (up to 2 GB), receiver consent, and transfer cancellation.
  */
 export class PeerTransferEngine {
   private readonly signaling: SignalingClient;
@@ -192,6 +193,7 @@ export class PeerTransferEngine {
   private readonly progressIntervalMs: number;
   private readonly statsPollIntervalMs: number;
   private readonly completionAckTimeoutMs: number;
+  private readonly maxFileSizeBytes: number;
   private readonly callbacks: PeerTransferCallbacks;
 
   private pc: PeerConnectionLike | null = null;
@@ -243,6 +245,7 @@ export class PeerTransferEngine {
     this.progressIntervalMs = options.progressIntervalMs ?? 50;
     this.statsPollIntervalMs = options.statsPollIntervalMs ?? 2000;
     this.completionAckTimeoutMs = options.completionAckTimeoutMs ?? 15_000;
+    this.maxFileSizeBytes = options.maxFileSizeBytes ?? MAX_FILE_SIZE_BYTES;
     this.callbacks = options.callbacks ?? {};
   }
 
@@ -255,7 +258,7 @@ export class PeerTransferEngine {
   }
 
   async startSender(file: File): Promise<void> {
-    const validation = validateFileSize(file.size, MAX_FILE_SIZE_BYTES);
+    const validation = validateFileSize(file.size, this.maxFileSizeBytes);
     if (!validation.valid) {
       this.failTransfer(validation.reason);
       return;
@@ -690,6 +693,7 @@ export class PeerTransferEngine {
         type: "KEY_EXCHANGE",
         role: "receiver",
         publicKey: this.ecdhIdentity.publicKeyB64,
+        useShareSecret: Boolean(this.shareSecretB64),
       });
     };
 
@@ -741,12 +745,14 @@ export class PeerTransferEngine {
       }
 
       try {
+        const useShareSecret =
+          outer.useShareSecret === true && Boolean(this.shareSecretB64);
         const security = await deriveSessionSecurity({
           ownPrivateKey: this.ecdhIdentity.keyPair.privateKey,
           ownPublicKeyB64: this.ecdhIdentity.publicKeyB64,
           peerPublicKeyB64: outer.publicKey,
           sessionSalt: this.sessionSalt,
-          shareSecretB64: this.shareSecretB64,
+          shareSecretB64: useShareSecret ? this.shareSecretB64 : null,
         });
         if (this.aborted) return;
 
@@ -949,7 +955,7 @@ export class PeerTransferEngine {
   private handleReceiverControlMessage(msg: DataChannelControlMessage): void {
     switch (msg.type) {
       case "FILE_META": {
-        const validation = validateFileSize(msg.fileSize, MAX_FILE_SIZE_BYTES);
+        const validation = validateFileSize(msg.fileSize, this.maxFileSizeBytes);
         if (!validation.valid) {
           void this.sendControl({ type: "ERROR", message: validation.reason });
           this.failTransfer(validation.reason);
