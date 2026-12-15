@@ -3,7 +3,6 @@ import AppShell from "../shared/components/AppShell";
 import BrandHeader from "../shared/components/BrandHeader";
 import { formatBytes } from "../shared/utils/formatBytes";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
-import SessionActivityCard from "../features/transfer/components/SessionActivityCard";
 import TransferProgress from "../features/transfer/components/TransferProgress";
 import TransferTelemetryCard from "../features/transfer/components/TransferTelemetryCard";
 import { usePeerReceiver } from "../features/transfer/hooks/usePeerReceiver";
@@ -28,35 +27,33 @@ export default function ReceiverPage() {
     ? (fileMeta.fileName.split(".").pop()?.slice(0, 5) || "FILE").toUpperCase()
     : "FILE";
 
-  return (
-    <AppShell>
-      <div className="mb-6">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-          Receive Workspace
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-          Inspect incoming file metadata and stream directly to your device.
-        </p>
-      </div>
+  const statusSlot = id ? (
+    <span className="text-[11px] font-mono text-[var(--text-secondary)]">
+      SESSION #{id.slice(0, 8).toUpperCase()}
+    </span>
+  ) : undefined;
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+  return (
+    <AppShell pageTitle="Incoming Receive" statusSlot={statusSlot}>
+      <div className="space-y-6">
         <section
           aria-label="Incoming transfer workspace"
-          className="lg:col-span-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-sm"
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7"
         >
           <BrandHeader
+            kicker="INBOUND WEBRTC STREAM"
             title="Incoming Peer Transfer"
-            subtitle="Encrypted browser-to-browser transfer session."
+            subtitle="Inspect the incoming payload manifest and stream bytes directly to your device."
           />
 
           {(status === "connecting" || status === "idle") && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <ConnectionBadge mode={connectionMode} detail={statusDetail} />
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-5 space-y-2.5">
-                <div className="h-4 w-2/3 rounded bg-[var(--border-subtle)] animate-pulse" />
-                <div className="h-3 w-1/2 rounded bg-[var(--border-subtle)] animate-pulse" />
-                <p className="text-xs text-[var(--text-muted)] pt-1">
-                  Negotiating direct peer connection...
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-5 space-y-2.5">
+                <div className="h-3.5 w-2/3 rounded-sm bg-[var(--border-subtle)] animate-pulse" />
+                <div className="h-3 w-1/2 rounded-sm bg-[var(--border-subtle)] animate-pulse" />
+                <p className="text-xs font-mono text-[var(--text-muted)] pt-1">
+                  Negotiating WebRTC handshake...
                 </p>
               </div>
             </div>
@@ -66,9 +63,9 @@ export default function ReceiverPage() {
             <div>
               <ConnectionBadge mode={connectionMode} detail={statusDetail} />
 
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-4 mb-4">
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] inline-flex items-center justify-center">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 sm:p-5 mb-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="h-10 w-10 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent)] inline-flex items-center justify-center">
                     <svg
                       className="w-5 h-5"
                       fill="none"
@@ -84,17 +81,20 @@ export default function ReceiverPage() {
                     </svg>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      Payload Ready
+                    </p>
+                    <p className="text-sm font-semibold text-[var(--text-primary)] truncate mt-0.5">
                       {fileMeta.fileName}
                     </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
                         {extBadge}
                       </span>
                       <span className="text-xs font-mono text-[var(--text-secondary)] tabular-nums">
                         {formatBytes(fileMeta.fileSize)}
                       </span>
-                      <span className="text-xs font-mono text-[var(--text-muted)]">
+                      <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
                         · {fileMeta.totalChunks} chunks
                       </span>
                     </div>
@@ -103,27 +103,27 @@ export default function ReceiverPage() {
               </div>
 
               {showMemoryFallbackWarning && (
-                <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-amber-500">
-                  Your browser lacks direct-to-disk streaming; files over 512 MB
-                  may use significant memory.
+                <div className="mb-4 rounded-md border border-amber-600/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-[var(--status-warn)]">
+                  This browser lacks direct-to-disk streaming; payloads over 512 MB
+                  may require extra RAM before saving.
                 </div>
               )}
 
-              <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="button"
                   onClick={() => void acceptDownload()}
                   disabled={startingDownload}
-                  className="w-full h-11 rounded-xl font-medium text-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors disabled:opacity-60"
+                  className="flex-1 h-11 rounded-md font-semibold text-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors disabled:opacity-60"
                 >
                   {startingDownload
                     ? "Preparing Disk Stream..."
-                    : "Accept & Download"}
+                    : "Accept & Stream to Disk"}
                 </button>
                 <button
                   type="button"
                   onClick={declineDownload}
-                  className="w-full h-10 rounded-xl font-medium text-xs border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+                  className="sm:w-36 h-11 rounded-md font-medium text-xs border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
                 >
                   Decline
                 </button>
@@ -148,8 +148,8 @@ export default function ReceiverPage() {
 
           {status === "completed" && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex items-start gap-3">
-                <div className="h-8 w-8 rounded-lg bg-emerald-500/20 text-emerald-500 inline-flex items-center justify-center shrink-0">
+              <div className="rounded-lg border border-teal-600/30 bg-teal-500/10 p-4 flex items-start gap-3">
+                <div className="h-8 w-8 rounded-md bg-teal-500/20 text-[var(--status-ok)] inline-flex items-center justify-center shrink-0">
                   <svg
                     className="w-4 h-4"
                     fill="none"
@@ -178,7 +178,7 @@ export default function ReceiverPage() {
               <Link to="/" className="block">
                 <button
                   type="button"
-                  className="w-full h-11 rounded-xl font-medium text-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors"
+                  className="w-full h-11 rounded-md font-semibold text-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors"
                 >
                   Send a File or Folder
                 </button>
@@ -190,7 +190,7 @@ export default function ReceiverPage() {
             status === "cancelled" ||
             status === "declined") && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+              <div className="rounded-lg border border-red-600/30 bg-red-500/10 p-4">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   {status === "declined"
                     ? "Transfer Declined"
@@ -207,25 +207,19 @@ export default function ReceiverPage() {
               <Link to="/" className="block">
                 <button
                   type="button"
-                  className="w-full h-10 rounded-xl font-medium text-xs border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+                  className="w-full h-10 rounded-md font-medium text-xs border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
                 >
-                  Back to Transfer Dashboard
+                  Back to Workstation
                 </button>
               </Link>
             </div>
           )}
         </section>
 
-        <aside
-          aria-label="Receive telemetry and session activity"
-          className="lg:col-span-5 space-y-5"
-        >
-          <TransferTelemetryCard
-            status={status}
-            connectionMode={connectionMode}
-          />
-          <SessionActivityCard />
-        </aside>
+        <TransferTelemetryCard
+          status={status}
+          connectionMode={connectionMode}
+        />
       </div>
     </AppShell>
   );

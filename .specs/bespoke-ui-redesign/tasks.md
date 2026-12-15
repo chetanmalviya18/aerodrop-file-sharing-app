@@ -23,7 +23,7 @@
   - Redesign `frontend/src/features/transfer/components/TransferProgress.tsx`, `ConnectionBadge.tsx`, `TransferTelemetryCard.tsx`, and `SessionActivityCard.tsx` using `4px` progress rails, `divide-x` monospace HUD metrics, and tabular session ledger formatting.
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-1.3] User Workstation Pages (`SenderPage` & `ReceiverPage`)**
+- [x] **[TASK-1.3] User Workstation Pages (`SenderPage` & `ReceiverPage`)**
   - Redesign `frontend/src/pages/SenderPage.tsx` around the Split-Rail `?mode=send|receive|activity` views (`Send` staging + QR pairing + live stream, `Receive` pairing code / share link entry, and `Activity` dedicated session ledger + compact live telemetry strip).
   - Redesign `frontend/src/pages/ReceiverPage.tsx` with architectural incoming file manifest, `Accept & Stream to Disk` / `Decline` controls, memory-fallback notice, and `4px` Transfer HUD.
   - Verify `cd frontend && npm test && npm run lint && npm run build`.
