@@ -4,6 +4,7 @@ import {
   CHUNK_SIZE,
   MAX_FILE_SIZE_BYTES,
 } from "../../src/features/transfer/domain/protocol";
+import { CHUNK_OVERHEAD_BYTES } from "../../src/features/transfer/infrastructure/ChunkCrypto";
 import {
   createBlobFallbackSink,
   createFileSystemSink,
@@ -303,10 +304,11 @@ describe("PeerTransferEngine", () => {
       sdp: answerMsg?.sdp,
     });
 
-    // Simulate DataChannel open on both ends
+    // Simulate DataChannel open on both ends and wait for async ECDH + SEALED FILE_META
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
+    await new Promise((r) => setTimeout(r, 40));
 
     expect(receivedMetaName).toBe("demo-video.bin");
     expect(senderEngine.currentStatus).toBe("awaiting-acceptance");
@@ -325,12 +327,12 @@ describe("PeerTransferEngine", () => {
     );
 
     await receiverEngine.acceptIncomingFile(sink);
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 25));
     expect(senderEngine.currentStatus).toBe("transferring");
 
     // Release backpressure so remaining chunks stream to completion
     senderDc.triggerLowWater();
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 50));
 
     expect(onSenderComplete).toHaveBeenCalledTimes(1);
     expect(onReceiverComplete).toHaveBeenCalledTimes(1);
@@ -338,6 +340,13 @@ describe("PeerTransferEngine", () => {
     expect(receiverEngine.currentStatus).toBe("completed");
     expect(savedName).toBe("demo-video.bin");
     expect(savedBlob).not.toBeNull();
+
+    // Verify wire frames carried encrypted + 32B authenticated overhead, not raw 64 KB plaintext
+    const binaryFrames = senderDc.sentFrames.filter(
+      (f): f is ArrayBuffer => f instanceof ArrayBuffer,
+    );
+    expect(binaryFrames).toHaveLength(3);
+    expect(binaryFrames[0].byteLength).toBe(CHUNK_SIZE + CHUNK_OVERHEAD_BYTES);
 
     const receivedBytes = new Uint8Array(await savedBlob!.arrayBuffer());
     expect(receivedBytes.length).toBe(payload.length);
@@ -389,9 +398,12 @@ describe("PeerTransferEngine", () => {
     });
     await new Promise((r) => setTimeout(r, 10));
     receiverPc.ondatachannel?.({ channel: receiverDc });
+    receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
+    await new Promise((r) => setTimeout(r, 40));
 
     await senderEngine.cancel("Stopped by sender");
+    await new Promise((r) => setTimeout(r, 25));
     expect(senderEngine.currentStatus).toBe("cancelled");
     expect(receiverEngine.currentStatus).toBe("cancelled");
   });
@@ -472,6 +484,7 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
+    await new Promise((r) => setTimeout(r, 40));
 
     const writtenChunks: number[] = [];
     const slowWritable: FileSystemWritableLike = {
@@ -484,7 +497,7 @@ describe("PeerTransferEngine", () => {
     };
 
     await receiverEngine.acceptIncomingFile(createFileSystemSink(slowWritable));
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 160));
 
     expect(receiverSnapshots[0]).toEqual({
       bytesTransferred: 0,
@@ -563,6 +576,7 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
+    await new Promise((r) => setTimeout(r, 40));
 
     let resolveClose!: () => void;
     const closePromise = new Promise<void>((resolve) => {
@@ -588,12 +602,175 @@ describe("PeerTransferEngine", () => {
 
     // Finish disk close on receiver -> triggers RECEIVED ACK -> sender completes & leaves
     resolveClose();
-    await new Promise((r) => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 50));
 
     expect(onReceiverComplete).toHaveBeenCalledTimes(1);
     expect(onSenderComplete).toHaveBeenCalledTimes(1);
     expect(receiverEngine.currentStatus).toBe("completed");
     expect(senderEngine.currentStatus).toBe("completed");
     expect(senderWs.sent.some((m) => m.type === "leave-room")).toBe(true);
+  });
+
+  it("aborts disk write immediately when an attacker tampers with an in-flight chunk", async () => {
+    const senderWs = new MockWs();
+    const receiverWs = new MockWs();
+    const [senderDc, receiverDc] = createLinkedChannels();
+    const senderPc = new MockPeerConnection(senderDc);
+    const receiverPc = new MockPeerConnection();
+
+    let tampered = false;
+    const origSend = senderDc.send.bind(senderDc);
+    senderDc.send = (data: string | ArrayBuffer) => {
+      if (data instanceof ArrayBuffer && !tampered) {
+        tampered = true;
+        const copy = data.slice(0);
+        new Uint8Array(copy)[20] ^= 0x80; // flip 1 bit inside ciphertext
+        origSend(copy);
+        return;
+      }
+      origSend(data);
+    };
+
+    const receiverErrors: string[] = [];
+    const senderEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(senderWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => senderPc,
+    });
+    const receiverEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(receiverWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => receiverPc,
+      callbacks: {
+        onError: (msg) => receiverErrors.push(msg),
+      },
+    });
+
+    const file = new File([new Uint8Array(4096)], "secret.pdf");
+    await senderEngine.startSender(file);
+    senderWs.emitServer({
+      type: "room-created",
+      roomId: "room-tamper",
+      code: "TMPR99",
+      expiresAt: Date.now() + 60_000,
+    });
+    await receiverEngine.startReceiver("TMPR99");
+    receiverWs.emitServer({
+      type: "room-joined",
+      roomId: "room-tamper",
+      role: "receiver",
+    });
+    senderWs.emitServer({ type: "peer-joined", roomId: "room-tamper" });
+
+    const offerMsg = senderWs.sent.find((m) => m.type === "offer");
+    receiverWs.emitServer({
+      type: "offer",
+      roomId: "room-tamper",
+      sdp: offerMsg?.sdp,
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    const answerMsg = receiverWs.sent.find((m) => m.type === "answer");
+    senderWs.emitServer({
+      type: "answer",
+      roomId: "room-tamper",
+      sdp: answerMsg?.sdp,
+    });
+
+    receiverPc.ondatachannel?.({ channel: receiverDc });
+    receiverDc.onopen?.(new Event("open"));
+    senderDc.onopen?.(new Event("open"));
+    await new Promise((r) => setTimeout(r, 40));
+
+    const writable: FileSystemWritableLike = {
+      write: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+      abort: vi.fn(async () => {}),
+    };
+
+    await receiverEngine.acceptIncomingFile(createFileSystemSink(writable));
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(tampered).toBe(true);
+    expect(writable.write).not.toHaveBeenCalled();
+    expect(writable.abort).toHaveBeenCalledTimes(1);
+    expect(writable.close).not.toHaveBeenCalled();
+    expect(receiverEngine.currentStatus).toBe("error");
+    expect(receiverErrors[0]).toMatch(/tampered|integrity verification failed/i);
+  });
+
+  it("supports #k URL-fragment share secret and blocks mismatched #k MITM attempts", async () => {
+    const senderWs = new MockWs();
+    const receiverWs = new MockWs();
+    const [senderDc, receiverDc] = createLinkedChannels();
+    const senderPc = new MockPeerConnection(senderDc);
+    const receiverPc = new MockPeerConnection();
+
+    let createdSecret = "";
+    const senderSecCodes: string[] = [];
+    const receiverSecCodes: string[] = [];
+    const receiverErrors: string[] = [];
+
+    const senderEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(senderWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => senderPc,
+      callbacks: {
+        onRoomCreated: (info) => {
+          createdSecret = info.shareSecret;
+        },
+        onSecurityReady: (sec) => senderSecCodes.push(sec.safetyCode),
+      },
+    });
+    const receiverEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(receiverWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => receiverPc,
+      callbacks: {
+        onSecurityReady: (sec) => receiverSecCodes.push(sec.safetyCode),
+        onError: (msg) => receiverErrors.push(msg),
+      },
+    });
+
+    await senderEngine.startSender(new File([new Uint8Array(512)], "psk.bin"));
+    senderWs.emitServer({
+      type: "room-created",
+      roomId: "room-psk",
+      code: "PSK123",
+      expiresAt: Date.now() + 60_000,
+    });
+
+    // Pass WRONG 32-byte secret to simulate MITM / invalid #k
+    const wrongSecret = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    expect(wrongSecret).not.toBe(createdSecret);
+    await receiverEngine.startReceiver("room-psk", wrongSecret);
+    receiverWs.emitServer({
+      type: "room-joined",
+      roomId: "room-psk",
+      role: "receiver",
+    });
+    senderWs.emitServer({ type: "peer-joined", roomId: "room-psk" });
+
+    const offerMsg = senderWs.sent.find((m) => m.type === "offer");
+    receiverWs.emitServer({
+      type: "offer",
+      roomId: "room-psk",
+      sdp: offerMsg?.sdp,
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    const answerMsg = receiverWs.sent.find((m) => m.type === "answer");
+    senderWs.emitServer({
+      type: "answer",
+      roomId: "room-psk",
+      sdp: answerMsg?.sdp,
+    });
+
+    receiverPc.ondatachannel?.({ channel: receiverDc });
+    receiverDc.onopen?.(new Event("open"));
+    senderDc.onopen?.(new Event("open"));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(senderSecCodes[0]).not.toBe(receiverSecCodes[0]);
+    expect(receiverEngine.currentStatus).toBe("error");
+    expect(receiverErrors[0]).toMatch(/integrity/i);
   });
 });

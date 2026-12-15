@@ -15,7 +15,7 @@
   - Update `PairingCard.tsx`, `TransferTelemetryCard.tsx`, `SenderPage.tsx`, and `ReceiverPage.tsx` to include `#k=...` in QR/share URLs, read `#k` from `window.location.hash` (or pasted share URLs), and show live encryption & Safety Code verification badges.
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-2.1] Cryptographic & Tamper-Detection Unit Tests + Full Verification**
+- [x] **[TASK-2.1] Cryptographic & Tamper-Detection Unit Tests + Full Verification**
   - Add `frontend/tests/unit/chunkCrypto.test.ts` testing ECDH+HKDF derivation, matching Safety Codes, `#k` mismatch failure, 1-bit ciphertext tamper failure, 1-bit index/AAD tamper failure, and control envelope replay/tamper rejection.
   - Update `frontend/tests/unit/protocol.test.ts` and `frontend/tests/unit/peerTransferEngine.test.ts` (including an active MITM bit-flip tamper test on an in-flight DataChannel chunk confirming `writeSink.write` never receives tampered bytes and `writeSink.abort` triggers).
   - Run `npm test`, `npm run lint`, and `npm run build` in `frontend/`, `admin/`, and `backend/main-server/`.

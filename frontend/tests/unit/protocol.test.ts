@@ -98,6 +98,40 @@ describe("P2P Transfer Protocol", () => {
       });
     });
 
+    it("parses KEY_EXCHANGE and SEALED E2EE control frames", () => {
+      expect(
+        parseDataChannelControlMessage(
+          JSON.stringify({
+            type: "KEY_EXCHANGE",
+            role: "sender",
+            publicKey: "BASE64PUBKEY",
+            salt: "SALT123",
+          }),
+        ),
+      ).toEqual({
+        type: "KEY_EXCHANGE",
+        role: "sender",
+        publicKey: "BASE64PUBKEY",
+        salt: "SALT123",
+      });
+
+      expect(
+        parseDataChannelControlMessage(
+          JSON.stringify({
+            type: "SEALED",
+            seq: 0,
+            iv: "IV_B64",
+            ciphertext: "CT_B64",
+          }),
+        ),
+      ).toEqual({
+        type: "SEALED",
+        seq: 0,
+        iv: "IV_B64",
+        ciphertext: "CT_B64",
+      });
+    });
+
     it("rejects malformed or unknown control frames", () => {
       expect(parseDataChannelControlMessage("not-json")).toBeNull();
       expect(parseDataChannelControlMessage('{"type":"UNKNOWN"}')).toBeNull();
