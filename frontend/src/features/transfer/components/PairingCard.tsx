@@ -79,8 +79,8 @@ export default function PairingCard({
               </span>
             )}
           </div>
-          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] mt-2">
-            Scan on Mobile
+          <span className="text-[11px] text-[var(--text-muted)] mt-2">
+            Scan to receive
           </span>
         </div>
 
@@ -88,7 +88,7 @@ export default function PairingCard({
         <div className="flex-1 min-w-0 w-full space-y-3.5">
           <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 flex items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Pairing Code
               </p>
               <p className="text-2xl font-mono font-semibold tracking-[0.22em] text-[var(--text-primary)] mt-1 tabular-nums">
@@ -105,7 +105,7 @@ export default function PairingCard({
                   : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
               }`}
             >
-              {copiedCode ? "Copied" : "Copy Code"}
+              {copiedCode ? "Copied" : "Copy"}
             </button>
           </div>
 
@@ -113,7 +113,7 @@ export default function PairingCard({
             <input
               value={shareUrl}
               readOnly
-              aria-label="Shareable P2P transfer link"
+              aria-label="Shareable transfer link"
               className="flex-1 bg-transparent px-2.5 py-1.5 text-xs font-mono text-[var(--text-secondary)] outline-none truncate"
             />
             <button
@@ -129,10 +129,8 @@ export default function PairingCard({
             </button>
           </div>
 
-          <p className="text-[11px] font-mono text-[var(--text-muted)]">
-            {shareSecret
-              ? "The #k encryption secret stays in the URL fragment — never sent to the server."
-              : "Keep this tab open until the receiver completes the stream."}
+          <p className="text-xs text-[var(--text-muted)]">
+            Keep this page open until the download finishes.
           </p>
         </div>
       </div>

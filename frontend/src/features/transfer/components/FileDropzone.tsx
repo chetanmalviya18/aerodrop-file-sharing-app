@@ -163,11 +163,11 @@ export default function FileDropzone({
               </div>
 
               <p className="text-sm font-semibold text-[var(--text-primary)]">
-                Drop payload or select from device
+                Drop files or a folder here
               </p>
               <p className="text-xs text-[var(--text-secondary)] mt-1 mb-5">
-                Any file type, multi-file selection, or full folders ·{" "}
-                {formatLimitLabel(maxFileSizeBytes)} limit
+                Any file type or folder · Up to{" "}
+                {formatLimitLabel(maxFileSizeBytes)}
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -226,7 +226,7 @@ export default function FileDropzone({
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                  Staged Payload
+                  Ready to Send
                 </p>
                 <p className="text-sm font-semibold text-[var(--text-primary)] truncate mt-0.5">
                   {displayName}
