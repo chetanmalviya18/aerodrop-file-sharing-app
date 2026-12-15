@@ -20,6 +20,18 @@ export interface FileMetadataPayload {
 }
 
 export type DataChannelControlMessage =
+  | {
+      type: "KEY_EXCHANGE";
+      role: "sender" | "receiver";
+      publicKey: string;
+      salt?: string;
+    }
+  | {
+      type: "SEALED";
+      seq: number;
+      iv: string;
+      ciphertext: string;
+    }
   | ({ type: "FILE_META" } & FileMetadataPayload)
   | { type: "ACCEPT" }
   | { type: "DECLINE" }
@@ -130,6 +142,43 @@ export function parseDataChannelControlMessage(
   }
 
   switch (parsed.type) {
+    case "KEY_EXCHANGE": {
+      if (
+        (parsed.role !== "sender" && parsed.role !== "receiver") ||
+        typeof parsed.publicKey !== "string" ||
+        parsed.publicKey.length === 0
+      ) {
+        return null;
+      }
+      if (parsed.salt !== undefined && typeof parsed.salt !== "string") {
+        return null;
+      }
+      return {
+        type: "KEY_EXCHANGE",
+        role: parsed.role,
+        publicKey: parsed.publicKey,
+        ...(parsed.salt ? { salt: parsed.salt } : {}),
+      };
+    }
+
+    case "SEALED": {
+      if (
+        typeof parsed.seq !== "number" ||
+        !Number.isInteger(parsed.seq) ||
+        parsed.seq < 0 ||
+        typeof parsed.iv !== "string" ||
+        typeof parsed.ciphertext !== "string"
+      ) {
+        return null;
+      }
+      return {
+        type: "SEALED",
+        seq: parsed.seq,
+        iv: parsed.iv,
+        ciphertext: parsed.ciphertext,
+      };
+    }
+
     case "FILE_META": {
       if (
         typeof parsed.fileName !== "string" ||
