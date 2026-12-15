@@ -20,18 +20,23 @@ export default function SignalingStatus({
   ).length;
 
   return (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 mb-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-          Signaling & NAT Traversal
-        </h2>
+    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            Signaling & NAT Traversal
+          </h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+            ICE server allocation and WebRTC payload ceiling
+          </p>
+        </div>
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-mono font-medium ${
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-[11px] font-mono font-semibold ${
             signalingUp === null
-              ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+              ? "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
               : signalingUp
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
-                : "border-red-500/30 bg-red-500/10 text-red-500"
+                ? "border-teal-600/30 bg-teal-500/10 text-[var(--status-ok)]"
+                : "border-red-600/30 bg-red-500/10 text-[var(--status-err)]"
           }`}
         >
           <span
@@ -39,8 +44,8 @@ export default function SignalingStatus({
               signalingUp === null
                 ? "bg-[var(--text-muted)]"
                 : signalingUp
-                  ? "bg-emerald-500"
-                  : "bg-red-500"
+                  ? "bg-[var(--status-ok)]"
+                  : "bg-[var(--status-err)]"
             }`}
           />
           {signalingUp === null
@@ -51,26 +56,26 @@ export default function SignalingStatus({
         </span>
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-3">
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            STUN Servers
+      <div className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <div className="px-5 py-3.5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            STUN Endpoints
           </p>
-          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1">
+          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
             {stunCount} active
           </p>
         </div>
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="px-5 py-3.5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-muted)]">
             TURN Relays
           </p>
-          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1">
-            {turnCount > 0 ? `${turnCount} configured` : "STUN only"}
+          <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
+            {turnCount > 0 ? `${turnCount} configured` : "STUN direct only"}
           </p>
         </div>
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            Max P2P Size
+        <div className="px-5 py-3.5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            Max P2P Payload
           </p>
           <p className="text-sm font-mono font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
             {formatBytes(maxFileSizeBytes)}
@@ -79,15 +84,25 @@ export default function SignalingStatus({
       </div>
 
       {allUrls.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {allUrls.map((url) => (
-            <span
-              key={url}
-              className="text-[11px] font-mono border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] px-2 py-0.5 rounded-md"
-            >
-              {url}
-            </span>
-          ))}
+        <div className="px-5 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 flex flex-wrap gap-2">
+          {allUrls.map((url) => {
+            const isTurn = url.startsWith("turn:") || url.startsWith("turns:");
+            return (
+              <span
+                key={url}
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] px-2.5 py-1 rounded-sm"
+              >
+                <span
+                  className={`text-[9px] font-semibold uppercase ${
+                    isTurn ? "text-[var(--status-warn)]" : "text-[var(--accent)]"
+                  }`}
+                >
+                  {isTurn ? "TURN" : "STUN"}
+                </span>
+                <span>{url}</span>
+              </span>
+            );
+          })}
         </div>
       )}
     </div>

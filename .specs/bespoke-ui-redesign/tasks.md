@@ -38,7 +38,7 @@
   - Rebuild `admin/src/shared/components/AdminShell.tsx` and `admin/src/shared/components/ThemeToggle.tsx` into an Operations Rail shell (`224px` sidebar on `md+` with section links, live signaling indicator, polling metadata, and responsive `<md` bar).
   - Verify `cd admin && npm run lint && npm run build`.
 
-- [ ] **[TASK-2.2] Admin Operations Telemetry Strip, Filterable Rooms Table & Log Terminal**
+- [x] **[TASK-2.2] Admin Operations Telemetry Strip, Filterable Rooms Table & Log Terminal**
   - Redesign `admin/src/features/monitor/components/DashboardStats.tsx` as a unified `divide-x` 4-metric KPI strip.
   - Redesign `admin/src/features/monitor/components/SignalingStatus.tsx` with crisp STUN/TURN/Payload status bar and ICE URI inventory list.
   - Redesign `admin/src/features/monitor/components/ActiveRoomsList.tsx` as an operator-grade table with `All` / `Paired` / `Waiting` segmented filters, `IBM Plex Mono` hashes, peer counts, and pure live TTL remaining column.
