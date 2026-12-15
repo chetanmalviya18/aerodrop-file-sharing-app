@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchIceServers } from "../../../shared/config/api";
-import type { FileMetadataPayload } from "../domain/protocol";
+import { fetchIceConfig } from "../../../shared/config/api";
+import {
+  MAX_FILE_SIZE_BYTES,
+  type FileMetadataPayload,
+} from "../domain/protocol";
 import {
   createBlobFallbackSink,
   createFileSystemSink,
@@ -39,6 +42,8 @@ export function usePeerReceiver(
     useState<ConnectionRouteMode>("unknown");
   const [securityInfo, setSecurityInfo] =
     useState<TransferSecurityInfo | null>(null);
+  const [maxFileSizeBytes, setMaxFileSizeBytes] =
+    useState<number>(MAX_FILE_SIZE_BYTES);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [startingDownload, setStartingDownload] = useState(false);
 
@@ -52,9 +57,21 @@ export function usePeerReceiver(
     metaRef.current = null;
     routeRef.current = "unknown";
 
+    let cancelled = false;
+
     const engine = new PeerTransferEngine({
       signaling: new SignalingClient(),
-      iceServersProvider: fetchIceServers,
+      iceServersProvider: async () => {
+        const cfg = await fetchIceConfig();
+        if (
+          !cancelled &&
+          typeof cfg.maxFileSizeBytes === "number" &&
+          cfg.maxFileSizeBytes > 0
+        ) {
+          setMaxFileSizeBytes(cfg.maxFileSizeBytes);
+        }
+        return cfg.iceServers;
+      },
       callbacks: {
         onStatusChange: (nextStatus, detail) => {
           setStatus(nextStatus);
@@ -102,6 +119,7 @@ export function usePeerReceiver(
     void engine.startReceiver(id, shareSecret);
 
     return () => {
+      cancelled = true;
       engine.dispose();
       engineRef.current = null;
     };
@@ -160,6 +178,7 @@ export function usePeerReceiver(
     progress,
     connectionMode,
     securityInfo,
+    maxFileSizeBytes,
     errorMessage: roomIdentifier?.trim()
       ? errorMessage
       : "Invalid transfer link or pairing code.",

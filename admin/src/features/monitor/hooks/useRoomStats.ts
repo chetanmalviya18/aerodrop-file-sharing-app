@@ -30,7 +30,7 @@ export function useRoomStats(pollIntervalMs = 3000) {
   const [signalingUp, setSignalingUp] = useState<boolean | null>(null);
   const [iceServers, setIceServers] = useState<RTCIceServer[]>([]);
   const [maxFileSizeBytes, setMaxFileSizeBytes] = useState<number>(
-    1024 * 1024 * 1024,
+    2 * 1024 * 1024 * 1024,
   );
 
   useEffect(() => {

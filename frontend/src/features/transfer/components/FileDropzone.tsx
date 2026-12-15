@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { formatBytes } from "../../../shared/utils/formatBytes";
 import {
+  MAX_FILE_SIZE_BYTES,
+  formatLimitLabel,
+} from "../domain/protocol";
+import {
   collectEntriesFromDataTransfer,
   type BundleEntry,
   type SelectedTransferPayload,
@@ -10,6 +14,7 @@ interface FileDropzoneProps {
   selection: SelectedTransferPayload | null;
   disabled?: boolean;
   validationError: string | null;
+  maxFileSizeBytes?: number;
   onSelectFiles: (files: File[], fromFolderInput: boolean) => void;
   onSelectDropped: (
     entries: BundleEntry[],
@@ -22,6 +27,7 @@ export default function FileDropzone({
   selection,
   disabled = false,
   validationError,
+  maxFileSizeBytes = MAX_FILE_SIZE_BYTES,
   onSelectFiles,
   onSelectDropped,
   onClear,
@@ -160,7 +166,8 @@ export default function FileDropzone({
                 Drop payload or select from device
               </p>
               <p className="text-xs text-[var(--text-secondary)] mt-1 mb-5">
-                Any file type, multi-file selection, or full folders · 1 GB limit
+                Any file type, multi-file selection, or full folders ·{" "}
+                {formatLimitLabel(maxFileSizeBytes)} limit
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-2.5">

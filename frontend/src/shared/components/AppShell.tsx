@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import {
+  MAX_FILE_SIZE_BYTES,
+  formatLimitLabel,
+} from "../../features/transfer/domain/protocol";
 import { useSessionHistory } from "../../features/transfer/hooks/sessionHistoryContext";
 import ThemeToggle from "./ThemeToggle";
 
@@ -7,6 +11,7 @@ interface AppShellProps {
   children: ReactNode;
   pageTitle?: string;
   statusSlot?: ReactNode;
+  maxFileSizeBytes?: number;
 }
 
 type ActiveNav = "send" | "receive" | "activity";
@@ -15,6 +20,7 @@ export default function AppShell({
   children,
   pageTitle,
   statusSlot,
+  maxFileSizeBytes = MAX_FILE_SIZE_BYTES,
 }: AppShellProps) {
   const location = useLocation();
   const { records } = useSessionHistory();
@@ -129,7 +135,7 @@ export default function AppShell({
               RTCDataChannel · DTLS 1.2+
             </p>
             <p className="text-[11px] font-mono text-[var(--text-muted)]">
-              1 GB Max · Zero Storage
+              {formatLimitLabel(maxFileSizeBytes)} Max · Zero Storage
             </p>
           </div>
           <ThemeToggle />

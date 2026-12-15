@@ -12,7 +12,7 @@
   - Create `frontend/src/shared/hooks/useWakeLock.ts`.
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-1.3] Wire Dynamic Limit & Mobile Wake Lock into Hooks and Workstation UI**
+- [x] **[TASK-1.3] Wire Dynamic Limit & Mobile Wake Lock into Hooks and Workstation UI**
   - Update `usePeerSender.ts` and `usePeerReceiver.ts` to sync `maxFileSizeBytes` from `/api/ice-config` (fallback `2 GB`) and pass it to validation/engine.
   - Update `AppShell.tsx`, `FileDropzone.tsx`, `TransferTelemetryCard.tsx`, `SenderPage.tsx`, and `ReceiverPage.tsx` to display the dynamic formatted limit (`2 GB` default) and enable `useWakeLock` during active transfers.
   - Verify `cd frontend && npm run lint && npm run build`.

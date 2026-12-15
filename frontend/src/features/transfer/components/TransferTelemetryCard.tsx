@@ -14,6 +14,7 @@ interface TransferTelemetryCardProps {
   connectionMode: ConnectionRouteMode;
   isPackaging?: boolean;
   securityInfo?: TransferSecurityInfo | null;
+  maxFileSizeBytes?: number;
 }
 
 const STATUS_LABELS: Record<TransferStatus, string> = {
@@ -33,6 +34,7 @@ export default function TransferTelemetryCard({
   connectionMode,
   isPackaging = false,
   securityInfo = null,
+  maxFileSizeBytes = MAX_FILE_SIZE_BYTES,
 }: TransferTelemetryCardProps) {
   const activeLabel = isPackaging ? "Packaging ZIP" : STATUS_LABELS[status];
   const isLive =
@@ -119,7 +121,7 @@ export default function TransferTelemetryCard({
             Limits · Slice
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block tabular-nums">
-            {formatBytes(MAX_FILE_SIZE_BYTES)} · {formatBytes(CHUNK_SIZE)}
+            {formatBytes(maxFileSizeBytes)} · {formatBytes(CHUNK_SIZE)}
           </span>
         </div>
       </div>

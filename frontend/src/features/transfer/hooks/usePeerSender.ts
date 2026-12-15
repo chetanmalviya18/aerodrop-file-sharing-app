@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchIceServers } from "../../../shared/config/api";
+import { fetchIceConfig, fetchIceServers } from "../../../shared/config/api";
+import { MAX_FILE_SIZE_BYTES } from "../domain/protocol";
 import {
   buildSelectionFromEntries,
   buildSelectionFromFiles,
@@ -53,7 +54,28 @@ export function usePeerSender() {
     useState<ConnectionRouteMode>("unknown");
   const [securityInfo, setSecurityInfo] =
     useState<TransferSecurityInfo | null>(null);
+  const [maxFileSizeBytes, setMaxFileSizeBytes] =
+    useState<number>(MAX_FILE_SIZE_BYTES);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchIceConfig()
+      .then((cfg) => {
+        if (
+          !cancelled &&
+          typeof cfg.maxFileSizeBytes === "number" &&
+          cfg.maxFileSizeBytes > 0
+        ) {
+          setMaxFileSizeBytes(cfg.maxFileSizeBytes);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -90,9 +112,11 @@ export function usePeerSender() {
         setValidationError(null);
         return;
       }
-      applyValidationResult(buildSelectionFromFiles(files, fromFolderInput));
+      applyValidationResult(
+        buildSelectionFromFiles(files, fromFolderInput, maxFileSizeBytes),
+      );
     },
-    [applyValidationResult],
+    [applyValidationResult, maxFileSizeBytes],
   );
 
   const selectDroppedEntries = useCallback(
@@ -100,9 +124,11 @@ export function usePeerSender() {
       entries: BundleEntry[],
       options: { forceBundle?: boolean; archiveNameHint?: string | null } = {},
     ) => {
-      applyValidationResult(buildSelectionFromEntries(entries, options));
+      applyValidationResult(
+        buildSelectionFromEntries(entries, { ...options, maxFileSizeBytes }),
+      );
     },
-    [applyValidationResult],
+    [applyValidationResult, maxFileSizeBytes],
   );
 
   const clearSelection = useCallback(() => {
@@ -143,6 +169,7 @@ export function usePeerSender() {
           selection.archiveName,
           {
             signal: controller.signal,
+            maxFileSizeBytes,
             onProgress: (snap) => setPackagingProgress(snap),
           },
         );
@@ -172,6 +199,7 @@ export function usePeerSender() {
     const engine = new PeerTransferEngine({
       signaling: new SignalingClient(),
       iceServersProvider: fetchIceServers,
+      maxFileSizeBytes,
       callbacks: {
         onStatusChange: (nextStatus, detail) => {
           setStatus(nextStatus);
@@ -215,7 +243,7 @@ export function usePeerSender() {
 
     engineRef.current = engine;
     await engine.startSender(fileToSend);
-  }, [addRecord, selection]);
+  }, [addRecord, maxFileSizeBytes, selection]);
 
   const cancelTransfer = useCallback(async () => {
     packagingAbortRef.current?.abort();
@@ -255,6 +283,7 @@ export function usePeerSender() {
     progress,
     connectionMode,
     securityInfo,
+    maxFileSizeBytes,
     errorMessage,
     selectFiles,
     selectDroppedEntries,

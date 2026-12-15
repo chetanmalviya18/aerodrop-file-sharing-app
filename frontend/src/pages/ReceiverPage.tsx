@@ -1,6 +1,7 @@
 import { Link, useLocation, useParams } from "react-router-dom";
 import AppShell from "../shared/components/AppShell";
 import BrandHeader from "../shared/components/BrandHeader";
+import { useWakeLock } from "../shared/hooks/useWakeLock";
 import { formatBytes } from "../shared/utils/formatBytes";
 import { parseSecretFromHash } from "../features/transfer/infrastructure/ChunkCrypto";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
@@ -20,6 +21,7 @@ export default function ReceiverPage() {
     progress,
     connectionMode,
     securityInfo,
+    maxFileSizeBytes,
     errorMessage,
     startingDownload,
     showMemoryFallbackWarning,
@@ -27,6 +29,12 @@ export default function ReceiverPage() {
     declineDownload,
     cancelTransfer,
   } = usePeerReceiver(id, shareSecret);
+
+  const keepScreenAwake =
+    status === "connecting" ||
+    status === "awaiting-acceptance" ||
+    status === "transferring";
+  useWakeLock(keepScreenAwake);
 
   const extBadge = fileMeta
     ? (fileMeta.fileName.split(".").pop()?.slice(0, 5) || "FILE").toUpperCase()
@@ -39,7 +47,11 @@ export default function ReceiverPage() {
   ) : undefined;
 
   return (
-    <AppShell pageTitle="Incoming Receive" statusSlot={statusSlot}>
+    <AppShell
+      pageTitle="Incoming Receive"
+      statusSlot={statusSlot}
+      maxFileSizeBytes={maxFileSizeBytes}
+    >
       <div className="space-y-6">
         <section
           aria-label="Incoming transfer workspace"
@@ -230,6 +242,7 @@ export default function ReceiverPage() {
           status={status}
           connectionMode={connectionMode}
           securityInfo={securityInfo}
+          maxFileSizeBytes={maxFileSizeBytes}
         />
       </div>
     </AppShell>

@@ -2,10 +2,12 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AppShell from "../shared/components/AppShell";
 import BrandHeader from "../shared/components/BrandHeader";
+import { useWakeLock } from "../shared/hooks/useWakeLock";
 import { formatBytes } from "../shared/utils/formatBytes";
 import {
   CHUNK_SIZE,
   computeTotalChunks,
+  formatLimitLabel,
 } from "../features/transfer/domain/protocol";
 import { parseSecretFromHash } from "../features/transfer/infrastructure/ChunkCrypto";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
@@ -63,6 +65,7 @@ export default function SenderPage() {
     progress,
     connectionMode,
     securityInfo,
+    maxFileSizeBytes,
     errorMessage,
     selectFiles,
     selectDroppedEntries,
@@ -89,6 +92,13 @@ export default function SenderPage() {
   };
 
   const isSessionActive = status !== "idle" || isPackaging;
+  const keepScreenAwake =
+    isPackaging ||
+    status === "waiting-for-peer" ||
+    status === "connecting" ||
+    status === "awaiting-acceptance" ||
+    status === "transferring";
+  useWakeLock(keepScreenAwake);
 
   const pageTitle =
     mode === "activity"
@@ -104,7 +114,11 @@ export default function SenderPage() {
   ) : undefined;
 
   return (
-    <AppShell pageTitle={pageTitle} statusSlot={statusSlot}>
+    <AppShell
+      pageTitle={pageTitle}
+      statusSlot={statusSlot}
+      maxFileSizeBytes={maxFileSizeBytes}
+    >
       {mode === "activity" ? (
         <div className="space-y-6">
           {isSessionActive && (
@@ -129,6 +143,7 @@ export default function SenderPage() {
             connectionMode={connectionMode}
             isPackaging={isPackaging}
             securityInfo={securityInfo}
+            maxFileSizeBytes={maxFileSizeBytes}
           />
         </div>
       ) : (
@@ -151,7 +166,7 @@ export default function SenderPage() {
               subtitle={
                 mode === "receive" && !isSessionActive
                   ? "Enter a 6-character pairing code or paste an AeroDrop receive link."
-                  : "Select files or drop a folder up to 1 GB to establish an encrypted browser-to-browser channel."
+                  : `Select files or drop a folder up to ${formatLimitLabel(maxFileSizeBytes)} to establish an encrypted browser-to-browser channel.`
               }
             />
 
@@ -222,6 +237,7 @@ export default function SenderPage() {
                 <FileDropzone
                   selection={selection}
                   validationError={validationError}
+                  maxFileSizeBytes={maxFileSizeBytes}
                   onSelectFiles={selectFiles}
                   onSelectDropped={selectDroppedEntries}
                   onClear={clearSelection}
@@ -359,6 +375,7 @@ export default function SenderPage() {
             connectionMode={connectionMode}
             isPackaging={isPackaging}
             securityInfo={securityInfo}
+            maxFileSizeBytes={maxFileSizeBytes}
           />
         </div>
       )}
