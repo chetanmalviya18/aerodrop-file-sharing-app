@@ -32,7 +32,7 @@
 
 ## Phase 2: Admin Operations Workbench (`admin/`)
 
-- [ ] **[TASK-2.1] Admin App Swiss Design System, Default Light Theme & Operations Rail**
+- [x] **[TASK-2.1] Admin App Swiss Design System, Default Light Theme & Operations Rail**
   - Update `admin/index.html` and `admin/src/shared/theme/ThemeProvider.tsx` to load `Plus Jakarta Sans` + `IBM Plex Mono` and default to Swiss Paper Light (`"light"`).
   - Rewrite `admin/src/index.css` with matching Swiss Paper Light / Matte Carbon Dark tokens including `--bg-terminal` and remove `.bg-tech-grid`.
   - Rebuild `admin/src/shared/components/AdminShell.tsx` and `admin/src/shared/components/ThemeToggle.tsx` into an Operations Rail shell (`224px` sidebar on `md+` with section links, live signaling indicator, polling metadata, and responsive `<md` bar).
