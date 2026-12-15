@@ -4,7 +4,7 @@ import { MAX_FILE_SIZE_BYTES } from "../../src/domain/constants";
 import { IceConfigService } from "../../src/application/services/iceConfig.service";
 
 describe("IceConfigService", () => {
-  it("returns configured STUN servers and default 1 GB maxFileSizeBytes", () => {
+  it("returns configured STUN servers and default 2 GB maxFileSizeBytes", () => {
     const service = new IceConfigService({
       stunUrls: ["stun:stun.l.google.com:19302", " "],
       turnUrls: [],

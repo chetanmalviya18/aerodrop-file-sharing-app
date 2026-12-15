@@ -1,5 +1,5 @@
-/** Maximum supported P2P transfer file size for initial release (1 GB). */
-export const MAX_FILE_SIZE_BYTES = 1024 * 1024 * 1024; // 1,073,741,824 bytes
+/** Maximum supported P2P transfer file size (2 GB). */
+export const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024; // 2,147,483,648 bytes
 
 /** Strict 1-to-1 room capacity: 1 Sender + 1 Receiver. */
 export const MAX_PEERS_PER_ROOM = 2;
