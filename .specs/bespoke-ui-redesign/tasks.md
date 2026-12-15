@@ -50,7 +50,7 @@
 
 ## Phase 3: Cross-Stack Verification
 
-- [ ] **[TASK-3.1] End-to-End Regression Suite & Production Build Verification**
+- [x] **[TASK-3.1] End-to-End Regression Suite & Production Build Verification**
   - Run `npm test && npm run build` in `backend/main-server`.
   - Run `npm test && npm run lint && npm run build` in `frontend`.
   - Run `npm run lint && npm run build` in `admin`.
