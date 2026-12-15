@@ -4,14 +4,21 @@ import QRCode from "qrcode";
 interface PairingCardProps {
   roomId: string;
   code: string;
+  shareSecret?: string;
 }
 
-export default function PairingCard({ roomId, code }: PairingCardProps) {
+export default function PairingCard({
+  roomId,
+  code,
+  shareSecret,
+}: PairingCardProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
-  const shareUrl = `${window.location.origin}/receive/${roomId}`;
+  const shareUrl = shareSecret
+    ? `${window.location.origin}/receive/${roomId}#k=${encodeURIComponent(shareSecret)}`
+    : `${window.location.origin}/receive/${roomId}`;
   const formattedCode =
     code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 
@@ -123,7 +130,9 @@ export default function PairingCard({ roomId, code }: PairingCardProps) {
           </div>
 
           <p className="text-[11px] font-mono text-[var(--text-muted)]">
-            Keep this tab open until the receiver completes the stream.
+            {shareSecret
+              ? "The #k encryption secret stays in the URL fragment — never sent to the server."
+              : "Keep this tab open until the receiver completes the stream."}
           </p>
         </div>
       </div>

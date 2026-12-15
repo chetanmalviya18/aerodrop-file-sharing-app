@@ -5,6 +5,7 @@ import {
 } from "../domain/protocol";
 import type {
   ConnectionRouteMode,
+  TransferSecurityInfo,
   TransferStatus,
 } from "../infrastructure/PeerTransferEngine";
 
@@ -12,6 +13,7 @@ interface TransferTelemetryCardProps {
   status: TransferStatus;
   connectionMode: ConnectionRouteMode;
   isPackaging?: boolean;
+  securityInfo?: TransferSecurityInfo | null;
 }
 
 const STATUS_LABELS: Record<TransferStatus, string> = {
@@ -30,6 +32,7 @@ export default function TransferTelemetryCard({
   status,
   connectionMode,
   isPackaging = false,
+  securityInfo = null,
 }: TransferTelemetryCardProps) {
   const activeLabel = isPackaging ? "Packaging ZIP" : STATUS_LABELS[status];
   const isLive =
@@ -89,26 +92,34 @@ export default function TransferTelemetryCard({
         </div>
         <div className="px-4 py-3">
           <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
-            Transport
+            Chunk Integrity
           </span>
-          <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block">
-            DTLS · SCTP
+          <span
+            className={`text-xs font-mono font-semibold mt-1 block ${
+              securityInfo
+                ? "text-[var(--status-ok)]"
+                : "text-[var(--text-primary)]"
+            }`}
+          >
+            {securityInfo
+              ? `${securityInfo.algorithm}${securityInfo.hasShareSecret ? " + #k" : " · ECDH"}`
+              : "AES-256-GCM · ECDH"}
           </span>
         </div>
         <div className="px-4 py-3">
           <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
-            Payload Limit
+            Safety Code
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block tabular-nums">
-            {formatBytes(MAX_FILE_SIZE_BYTES)}
+            {securityInfo ? securityInfo.safetyCode : "Pending Handshake"}
           </span>
         </div>
         <div className="px-4 py-3">
           <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
-            Slice Frame
+            Limits · Slice
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block tabular-nums">
-            {formatBytes(CHUNK_SIZE)}
+            {formatBytes(MAX_FILE_SIZE_BYTES)} · {formatBytes(CHUNK_SIZE)}
           </span>
         </div>
       </div>

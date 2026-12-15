@@ -7,6 +7,7 @@ import {
   CHUNK_SIZE,
   computeTotalChunks,
 } from "../features/transfer/domain/protocol";
+import { parseSecretFromHash } from "../features/transfer/infrastructure/ChunkCrypto";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
 import FileDropzone from "../features/transfer/components/FileDropzone";
 import PairingCard from "../features/transfer/components/PairingCard";
@@ -17,13 +18,23 @@ import { usePeerSender } from "../features/transfer/hooks/usePeerSender";
 
 type WorkstationMode = "send" | "receive" | "activity";
 
-function extractJoinIdentifier(rawInput: string): string {
+function extractJoinTarget(rawInput: string): {
+  identifier: string;
+  shareSecret: string | null;
+} {
   const trimmed = rawInput.trim();
   const match = trimmed.match(/\/(?:receive|file)\/([^/?#]+)/i);
+  const shareSecret = parseSecretFromHash(trimmed);
   if (match?.[1]) {
-    return decodeURIComponent(match[1]);
+    return {
+      identifier: decodeURIComponent(match[1]),
+      shareSecret,
+    };
   }
-  return trimmed.replace(/\s+/g, "").toUpperCase();
+  return {
+    identifier: trimmed.replace(/\s+/g, "").toUpperCase(),
+    shareSecret: null,
+  };
 }
 
 export default function SenderPage() {
@@ -51,6 +62,7 @@ export default function SenderPage() {
     roomInfo,
     progress,
     connectionMode,
+    securityInfo,
     errorMessage,
     selectFiles,
     selectDroppedEntries,
@@ -62,15 +74,18 @@ export default function SenderPage() {
 
   const handleJoinByCode = (e: FormEvent) => {
     e.preventDefault();
-    const identifier = extractJoinIdentifier(codeInput);
-    if (identifier.length < 4) {
+    const target = extractJoinTarget(codeInput);
+    if (target.identifier.length < 4) {
       setCodeError(
         "Enter a 6-character pairing code or paste an AeroDrop share link.",
       );
       return;
     }
     setCodeError(null);
-    navigate(`/receive/${encodeURIComponent(identifier)}`);
+    const hashSuffix = target.shareSecret
+      ? `#k=${encodeURIComponent(target.shareSecret)}`
+      : "";
+    navigate(`/receive/${encodeURIComponent(target.identifier)}${hashSuffix}`);
   };
 
   const isSessionActive = status !== "idle" || isPackaging;
@@ -113,6 +128,7 @@ export default function SenderPage() {
             status={status}
             connectionMode={connectionMode}
             isPackaging={isPackaging}
+            securityInfo={securityInfo}
           />
         </div>
       ) : (
@@ -244,7 +260,11 @@ export default function SenderPage() {
                 )}
 
                 {roomInfo && (
-                  <PairingCard roomId={roomInfo.roomId} code={roomInfo.code} />
+                  <PairingCard
+                    roomId={roomInfo.roomId}
+                    code={roomInfo.code}
+                    shareSecret={roomInfo.shareSecret}
+                  />
                 )}
 
                 <button
@@ -338,6 +358,7 @@ export default function SenderPage() {
             status={status}
             connectionMode={connectionMode}
             isPackaging={isPackaging}
+            securityInfo={securityInfo}
           />
         </div>
       )}

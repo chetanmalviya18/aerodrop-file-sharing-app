@@ -10,7 +10,7 @@
   - Fail closed and abort `FileWriteSink` on any integrity tag failure, chunk index mismatch, or PSK mismatch.
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-1.3] Expose E2EE `#k` Fragment Links & Safety Code in Hooks and UI**
+- [x] **[TASK-1.3] Expose E2EE `#k` Fragment Links & Safety Code in Hooks and UI**
   - Update `usePeerSender.ts` and `usePeerReceiver.ts` to manage `shareSecret` and `securityInfo` (`safetyCode`, `hasShareSecret`, `algorithm`).
   - Update `PairingCard.tsx`, `TransferTelemetryCard.tsx`, `SenderPage.tsx`, and `ReceiverPage.tsx` to include `#k=...` in QR/share URLs, read `#k` from `window.location.hash` (or pasted share URLs), and show live encryption & Safety Code verification badges.
   - Verify `cd frontend && npm run lint && npm run build`.

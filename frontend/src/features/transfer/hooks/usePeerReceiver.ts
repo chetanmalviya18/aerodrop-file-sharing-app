@@ -11,12 +11,16 @@ import {
   PeerTransferEngine,
   type ConnectionRouteMode,
   type TransferProgressSnapshot,
+  type TransferSecurityInfo,
   type TransferStatus,
 } from "../infrastructure/PeerTransferEngine";
 import { SignalingClient } from "../infrastructure/SignalingClient";
 import { useSessionHistory } from "./sessionHistoryContext";
 
-export function usePeerReceiver(roomIdentifier: string | undefined) {
+export function usePeerReceiver(
+  roomIdentifier: string | undefined,
+  shareSecret?: string | null,
+) {
   const engineRef = useRef<PeerTransferEngine | null>(null);
   const metaRef = useRef<FileMetadataPayload | null>(null);
   const routeRef = useRef<ConnectionRouteMode>("unknown");
@@ -33,6 +37,8 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
   );
   const [connectionMode, setConnectionMode] =
     useState<ConnectionRouteMode>("unknown");
+  const [securityInfo, setSecurityInfo] =
+    useState<TransferSecurityInfo | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [startingDownload, setStartingDownload] = useState(false);
 
@@ -76,6 +82,9 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
           metaRef.current = meta;
           setFileMeta(meta);
         },
+        onSecurityReady: (info) => {
+          setSecurityInfo(info);
+        },
         onProgress: (snapshot) => {
           setProgress(snapshot);
         },
@@ -90,13 +99,13 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
     });
 
     engineRef.current = engine;
-    void engine.startReceiver(id);
+    void engine.startReceiver(id, shareSecret);
 
     return () => {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [addRecord, roomIdentifier]);
+  }, [addRecord, roomIdentifier, shareSecret]);
 
   const acceptDownload = useCallback(async () => {
     const engine = engineRef.current;
@@ -150,6 +159,7 @@ export function usePeerReceiver(roomIdentifier: string | undefined) {
     fileMeta,
     progress,
     connectionMode,
+    securityInfo,
     errorMessage: roomIdentifier?.trim()
       ? errorMessage
       : "Invalid transfer link or pairing code.",

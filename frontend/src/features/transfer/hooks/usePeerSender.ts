@@ -10,6 +10,7 @@ import {
   PeerTransferEngine,
   type ConnectionRouteMode,
   type TransferProgressSnapshot,
+  type TransferSecurityInfo,
   type TransferStatus,
 } from "../infrastructure/PeerTransferEngine";
 import { SignalingClient } from "../infrastructure/SignalingClient";
@@ -24,6 +25,7 @@ export interface SenderRoomInfo {
   roomId: string;
   code: string;
   expiresAt: number;
+  shareSecret: string;
 }
 
 export function usePeerSender() {
@@ -49,6 +51,8 @@ export function usePeerSender() {
   );
   const [connectionMode, setConnectionMode] =
     useState<ConnectionRouteMode>("unknown");
+  const [securityInfo, setSecurityInfo] =
+    useState<TransferSecurityInfo | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +123,7 @@ export function usePeerSender() {
     setProgress(null);
     setRoomInfo(null);
     setConnectionMode("unknown");
+    setSecurityInfo(null);
 
     let fileToSend: File;
     if (selection.kind === "single") {
@@ -192,6 +197,9 @@ export function usePeerSender() {
         onRoomCreated: (info) => {
           setRoomInfo(info);
         },
+        onSecurityReady: (info) => {
+          setSecurityInfo(info);
+        },
         onProgress: (snapshot) => {
           setProgress(snapshot);
         },
@@ -231,6 +239,7 @@ export function usePeerSender() {
     setRoomInfo(null);
     setProgress(null);
     setConnectionMode("unknown");
+    setSecurityInfo(null);
     setErrorMessage(null);
   }, []);
 
@@ -245,6 +254,7 @@ export function usePeerSender() {
     roomInfo,
     progress,
     connectionMode,
+    securityInfo,
     errorMessage,
     selectFiles,
     selectDroppedEntries,

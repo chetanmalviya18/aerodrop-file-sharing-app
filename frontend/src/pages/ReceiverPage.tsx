@@ -1,7 +1,8 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import AppShell from "../shared/components/AppShell";
 import BrandHeader from "../shared/components/BrandHeader";
 import { formatBytes } from "../shared/utils/formatBytes";
+import { parseSecretFromHash } from "../features/transfer/infrastructure/ChunkCrypto";
 import ConnectionBadge from "../features/transfer/components/ConnectionBadge";
 import TransferProgress from "../features/transfer/components/TransferProgress";
 import TransferTelemetryCard from "../features/transfer/components/TransferTelemetryCard";
@@ -9,19 +10,23 @@ import { usePeerReceiver } from "../features/transfer/hooks/usePeerReceiver";
 
 export default function ReceiverPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const shareSecret = parseSecretFromHash(location.hash);
+
   const {
     status,
     statusDetail,
     fileMeta,
     progress,
     connectionMode,
+    securityInfo,
     errorMessage,
     startingDownload,
     showMemoryFallbackWarning,
     acceptDownload,
     declineDownload,
     cancelTransfer,
-  } = usePeerReceiver(id);
+  } = usePeerReceiver(id, shareSecret);
 
   const extBadge = fileMeta
     ? (fileMeta.fileName.split(".").pop()?.slice(0, 5) || "FILE").toUpperCase()
@@ -97,6 +102,11 @@ export default function ReceiverPage() {
                       <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
                         · {fileMeta.totalChunks} chunks
                       </span>
+                      {securityInfo && (
+                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-sm border border-teal-600/30 bg-teal-500/10 text-[var(--status-ok)]">
+                          AES-256-GCM · {securityInfo.safetyCode}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -219,6 +229,7 @@ export default function ReceiverPage() {
         <TransferTelemetryCard
           status={status}
           connectionMode={connectionMode}
+          securityInfo={securityInfo}
         />
       </div>
     </AppShell>
