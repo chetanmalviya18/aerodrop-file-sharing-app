@@ -16,7 +16,7 @@
   - Rebuild `frontend/src/shared/components/AppShell.tsx`, `ThemeToggle.tsx`, and `BrandHeader.tsx` into an asymmetric Split-Rail Workstation (`240px` sidebar navigation for `Send` / `Receive` / `Activity` on `md+`, responsive mobile header/tab navigation on `<md>`, context strip, zero-storage specs pill, and Swiss/Carbon theme switcher).
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-1.2] Offline QR Pairing, Corner-Crosshair Dropzone & Transfer HUD Components**
+- [x] **[TASK-1.2] Offline QR Pairing, Corner-Crosshair Dropzone & Transfer HUD Components**
   - Install `qrcode` and `@types/qrcode` in `frontend/`.
   - Redesign `frontend/src/features/transfer/components/FileDropzone.tsx` with a technical corner-crosshair dropzone, clean File/Folder selectors, and sharp staged file-manifest summary.
   - Redesign `frontend/src/features/transfer/components/PairingCard.tsx` with offline local QR code rendering (`qrcode` SVG/DataURL on crisp white quiet-zone plate), oversized `IBM Plex Mono` pairing code, and copy actions.

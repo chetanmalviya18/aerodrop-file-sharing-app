@@ -47,26 +47,28 @@ export default function TransferTelemetryCard({
         : "Auto (STUN/TURN)";
 
   return (
-    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-          Session Telemetry
-        </h2>
+    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 flex items-center justify-between gap-2">
+        <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          Link Telemetry
+        </span>
         <span
-          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-mono font-medium ${
+          className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-medium ${
             status === "completed"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+              ? "text-[var(--status-ok)]"
               : isLive
-                ? "border-blue-500/30 bg-blue-500/10 text-[var(--accent)]"
-                : status === "error" || status === "cancelled" || status === "declined"
-                  ? "border-amber-500/30 bg-amber-500/10 text-amber-500"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                ? "text-[var(--accent)]"
+                : status === "error" ||
+                    status === "cancelled" ||
+                    status === "declined"
+                  ? "text-[var(--status-warn)]"
+                  : "text-[var(--text-secondary)]"
           }`}
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               status === "completed"
-                ? "bg-emerald-500"
+                ? "bg-[var(--status-ok)]"
                 : isLive
                   ? "bg-[var(--accent)] animate-pulse"
                   : "bg-[var(--text-muted)]"
@@ -76,34 +78,34 @@ export default function TransferTelemetryCard({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <div className="px-4 py-3">
+          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
             Peer Route
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block">
             {routeText}
           </span>
         </div>
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
+        <div className="px-4 py-3">
+          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
             Transport
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block">
             DTLS · SCTP
           </span>
         </div>
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
-            Max Transfer
+        <div className="px-4 py-3">
+          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
+            Payload Limit
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block tabular-nums">
             {formatBytes(MAX_FILE_SIZE_BYTES)}
           </span>
         </div>
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
-            Slice Size
+        <div className="px-4 py-3">
+          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)] block">
+            Slice Frame
           </span>
           <span className="text-xs font-mono font-semibold text-[var(--text-primary)] mt-1 block tabular-nums">
             {formatBytes(CHUNK_SIZE)}

@@ -8,10 +8,10 @@ interface ConnectionBadgeProps {
 export default function ConnectionBadge({ mode, detail }: ConnectionBadgeProps) {
   const dotClass =
     mode === "direct"
-      ? "bg-emerald-500"
+      ? "bg-[var(--status-ok)]"
       : mode === "relay"
-        ? "bg-amber-500"
-        : "bg-blue-500";
+        ? "bg-[var(--status-warn)]"
+        : "bg-[var(--accent)]";
 
   const routeLabel =
     mode === "direct"
@@ -29,14 +29,14 @@ export default function ConnectionBadge({ mode, detail }: ConnectionBadgeProps) 
         : "Negotiating peer connection");
 
   return (
-    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-2 flex items-center justify-between gap-2 mb-4">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className={`h-2 w-2 rounded-full shrink-0 animate-pulse ${dotClass}`} />
-        <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+    <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/80 px-3.5 py-2.5 flex items-center justify-between gap-3 mb-4">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
+        <span className="text-xs font-medium text-[var(--text-primary)] truncate">
           {displayDetail}
         </span>
       </div>
-      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] shrink-0">
+      <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)] shrink-0">
         DTLS · {routeLabel}
       </span>
     </div>

@@ -67,8 +67,12 @@ export default function FileDropzone({
       ? "ZIP"
       : (displayName.split(".").pop()?.slice(0, 5) || "FILE").toUpperCase();
 
+  const cornerClass = dragging
+    ? "border-[var(--accent)]"
+    : "border-[var(--border-strong)]";
+
   return (
-    <div className="space-y-3 mb-4">
+    <div className="space-y-3 mb-5">
       <input
         ref={fileInputRef}
         type="file"
@@ -106,19 +110,37 @@ export default function FileDropzone({
           onClick={() => {
             if (!disabled) fileInputRef.current?.click();
           }}
-          className={`rounded-xl border border-dashed p-6 text-center transition-colors cursor-pointer ${
+          className={`relative rounded-lg border p-7 sm:p-10 text-center transition-colors cursor-pointer ${
             dragging
-              ? "border-[var(--accent)] bg-blue-500/5"
-              : "border-[var(--border-strong)] bg-[var(--bg-elevated)]/40 hover:border-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/70"
+              ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]/40"
           }`}
         >
+          {/* Technical corner crosshairs */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-2 left-2 w-3 h-3 border-t-2 border-l-2 transition-colors ${cornerClass}`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-2 right-2 w-3 h-3 border-t-2 border-r-2 transition-colors ${cornerClass}`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-2 left-2 w-3 h-3 border-b-2 border-l-2 transition-colors ${cornerClass}`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-2 right-2 w-3 h-3 border-b-2 border-r-2 transition-colors ${cornerClass}`}
+          />
+
           {scanningDrop ? (
-            <div className="py-6 text-xs font-mono text-[var(--accent)] animate-pulse">
-              Scanning directory tree...
+            <div className="py-8 text-xs font-mono text-[var(--accent)] animate-pulse">
+              INDEXING DIRECTORY TREE...
             </div>
           ) : (
-            <div className="flex flex-col items-center py-2">
-              <div className="h-10 w-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] inline-flex items-center justify-center mb-3">
+            <div className="flex flex-col items-center">
+              <div className="h-10 w-10 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] inline-flex items-center justify-center mb-3.5">
                 <svg
                   className="w-5 h-5"
                   fill="none"
@@ -133,14 +155,15 @@ export default function FileDropzone({
                   />
                 </svg>
               </div>
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                Drop files or a folder
+
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Drop payload or select from device
               </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1 mb-4">
-                ZIP, images, MP3/MP4, folders · Up to 1 GB
+              <p className="text-xs text-[var(--text-secondary)] mt-1 mb-5">
+                Any file type, multi-file selection, or full folders · 1 GB limit
               </p>
 
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
                   disabled={disabled}
@@ -148,7 +171,7 @@ export default function FileDropzone({
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+                  className="h-9 px-4 rounded-md text-xs font-semibold border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
                 >
                   Select Files
                 </button>
@@ -159,7 +182,7 @@ export default function FileDropzone({
                     e.stopPropagation();
                     folderInputRef.current?.click();
                   }}
-                  className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+                  className="h-9 px-4 rounded-md text-xs font-semibold border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
                 >
                   Select Folder
                 </button>
@@ -168,10 +191,10 @@ export default function FileDropzone({
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-4">
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] inline-flex items-center justify-center">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="h-10 w-10 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent)] inline-flex items-center justify-center">
                 <svg
                   className="w-5 h-5"
                   fill="none"
@@ -195,19 +218,22 @@ export default function FileDropzone({
                 </svg>
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  Staged Payload
+                </p>
+                <p className="text-sm font-semibold text-[var(--text-primary)] truncate mt-0.5">
                   {displayName}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 mt-1">
-                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
                     {extBadge}
                   </span>
                   <span className="text-xs font-mono text-[var(--text-secondary)] tabular-nums">
                     {formatBytes(selection.totalSize)}
                   </span>
                   {selection.kind === "bundle" && (
-                    <span className="text-xs text-[var(--text-muted)]">
-                      · {selection.fileCount} files (auto-zipped)
+                    <span className="text-xs font-mono text-[var(--text-muted)]">
+                      · {selection.fileCount} items (auto-zipped)
                     </span>
                   )}
                 </div>
@@ -218,10 +244,10 @@ export default function FileDropzone({
               <button
                 type="button"
                 onClick={onClear}
-                aria-label="Clear selection"
-                className="h-7 px-2 rounded-md text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent hover:border-[var(--border-subtle)] transition-colors shrink-0"
+                aria-label="Clear staged payload"
+                className="h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors shrink-0"
               >
-                Clear
+                Remove
               </button>
             )}
           </div>
@@ -231,7 +257,7 @@ export default function FileDropzone({
       {validationError && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-500"
+          className="rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-[var(--status-err)]"
         >
           {validationError}
         </div>
