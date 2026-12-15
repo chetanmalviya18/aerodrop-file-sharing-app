@@ -92,6 +92,12 @@ describe("P2P Transfer Protocol", () => {
       });
     });
 
+    it("parses RECEIVED delivery acknowledgement frames", () => {
+      expect(parseDataChannelControlMessage('{"type":"RECEIVED"}')).toEqual({
+        type: "RECEIVED",
+      });
+    });
+
     it("rejects malformed or unknown control frames", () => {
       expect(parseDataChannelControlMessage("not-json")).toBeNull();
       expect(parseDataChannelControlMessage('{"type":"UNKNOWN"}')).toBeNull();

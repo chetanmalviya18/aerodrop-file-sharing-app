@@ -504,4 +504,96 @@ describe("PeerTransferEngine", () => {
     expect(onReceiverComplete).toHaveBeenCalledTimes(1);
     expect(receiverEngine.currentStatus).toBe("completed");
   });
+
+  it("keeps sender channel and room open after COMPLETE until receiver sends RECEIVED", async () => {
+    const senderWs = new MockWs();
+    const receiverWs = new MockWs();
+    const [senderDc, receiverDc] = createLinkedChannels();
+    const senderPc = new MockPeerConnection(senderDc);
+    const receiverPc = new MockPeerConnection();
+
+    const onSenderComplete = vi.fn();
+    const onReceiverComplete = vi.fn();
+
+    const senderEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(senderWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => senderPc,
+      progressIntervalMs: 0,
+      callbacks: { onComplete: onSenderComplete },
+    });
+    const receiverEngine = new PeerTransferEngine({
+      signaling: createAutoOpenSignaling(receiverWs),
+      iceServersProvider: async () => [],
+      peerConnectionFactory: () => receiverPc,
+      progressIntervalMs: 0,
+      callbacks: { onComplete: onReceiverComplete },
+    });
+
+    const file = new File([new Uint8Array(2048)], "pending-close.bin");
+    await senderEngine.startSender(file);
+    senderWs.emitServer({
+      type: "room-created",
+      roomId: "room-ack",
+      code: "ACK123",
+      expiresAt: Date.now() + 60_000,
+    });
+    await receiverEngine.startReceiver("ACK123");
+    receiverWs.emitServer({
+      type: "room-joined",
+      roomId: "room-ack",
+      role: "receiver",
+    });
+    senderWs.emitServer({ type: "peer-joined", roomId: "room-ack" });
+
+    const offerMsg = senderWs.sent.find((m) => m.type === "offer");
+    receiverWs.emitServer({
+      type: "offer",
+      roomId: "room-ack",
+      sdp: offerMsg?.sdp,
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    const answerMsg = receiverWs.sent.find((m) => m.type === "answer");
+    senderWs.emitServer({
+      type: "answer",
+      roomId: "room-ack",
+      sdp: answerMsg?.sdp,
+    });
+
+    receiverPc.ondatachannel?.({ channel: receiverDc });
+    receiverDc.onopen?.(new Event("open"));
+    senderDc.onopen?.(new Event("open"));
+
+    let resolveClose!: () => void;
+    const closePromise = new Promise<void>((resolve) => {
+      resolveClose = resolve;
+    });
+
+    const slowCloseWritable: FileSystemWritableLike = {
+      write: vi.fn(async () => {}),
+      close: vi.fn(() => closePromise),
+      abort: vi.fn(async () => {}),
+    };
+
+    await receiverEngine.acceptIncomingFile(
+      createFileSystemSink(slowCloseWritable),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Before receiver finishes saving to disk, sender MUST keep channel & signaling room open
+    expect(senderEngine.currentStatus).toBe("transferring");
+    expect(senderDc.readyState).toBe("open");
+    expect(senderWs.sent.some((m) => m.type === "leave-room")).toBe(false);
+    expect(onSenderComplete).not.toHaveBeenCalled();
+
+    // Finish disk close on receiver -> triggers RECEIVED ACK -> sender completes & leaves
+    resolveClose();
+    await new Promise((r) => setTimeout(r, 25));
+
+    expect(onReceiverComplete).toHaveBeenCalledTimes(1);
+    expect(onSenderComplete).toHaveBeenCalledTimes(1);
+    expect(receiverEngine.currentStatus).toBe("completed");
+    expect(senderEngine.currentStatus).toBe("completed");
+    expect(senderWs.sent.some((m) => m.type === "leave-room")).toBe(true);
+  });
 });

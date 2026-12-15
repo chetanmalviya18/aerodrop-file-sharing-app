@@ -91,6 +91,7 @@ export interface PeerTransferEngineOptions {
   now?: () => number;
   progressIntervalMs?: number;
   statsPollIntervalMs?: number;
+  completionAckTimeoutMs?: number;
   callbacks?: PeerTransferCallbacks;
 }
 
@@ -167,6 +168,7 @@ export class PeerTransferEngine {
   private readonly now: () => number;
   private readonly progressIntervalMs: number;
   private readonly statsPollIntervalMs: number;
+  private readonly completionAckTimeoutMs: number;
   private readonly callbacks: PeerTransferCallbacks;
 
   private pc: PeerConnectionLike | null = null;
@@ -187,7 +189,12 @@ export class PeerTransferEngine {
   private readonly pendingIceCandidates: RTCIceCandidateInit[] = [];
   private readonly unsubSignaling: Array<() => void> = [];
   private statsTimer: ReturnType<typeof setInterval> | null = null;
+  private completionAckTimer: ReturnType<typeof setTimeout> | null = null;
+  private postAckCleanupTimer: ReturnType<typeof setTimeout> | null = null;
   private bufferedLowWaiterReject: ((err: Error) => void) | null = null;
+  private awaitingCompletionAck = false;
+  private completionAckResolve: (() => void) | null = null;
+  private completionAckReject: ((err: Error) => void) | null = null;
 
   private transferStartTimeMs = 0;
   private lastProgressEmitMs = 0;
@@ -203,6 +210,7 @@ export class PeerTransferEngine {
     this.now = options.now ?? (() => Date.now());
     this.progressIntervalMs = options.progressIntervalMs ?? 50;
     this.statsPollIntervalMs = options.statsPollIntervalMs ?? 2000;
+    this.completionAckTimeoutMs = options.completionAckTimeoutMs ?? 15_000;
     this.callbacks = options.callbacks ?? {};
   }
 
@@ -322,6 +330,7 @@ export class PeerTransferEngine {
     this.aborted = true;
     this.bufferedLowWaiterReject?.(new Error(reason));
     this.bufferedLowWaiterReject = null;
+    this.rejectCompletionAck(new Error(reason));
 
     if (this.dataChannel && this.dataChannel.readyState === "open") {
       this.sendControl({ type: "CANCEL", reason });
@@ -340,6 +349,7 @@ export class PeerTransferEngine {
     this.aborted = true;
     this.bufferedLowWaiterReject?.(new Error("Engine disposed"));
     this.bufferedLowWaiterReject = null;
+    this.rejectCompletionAck(new Error("Engine disposed"));
     void this.writeSink?.abort();
     this.writeSink = null;
     this.cleanupResources();
@@ -363,8 +373,16 @@ export class PeerTransferEngine {
       }),
       this.signaling.on("peer-left", () => {
         if (this.status !== "completed" && this.status !== "declined") {
+          if (
+            this.awaitingCompletionAck &&
+            (this.dataChannel?.bufferedAmount ?? 0) === 0
+          ) {
+            this.resolveCompletionAck();
+            return;
+          }
           this.aborted = true;
           this.bufferedLowWaiterReject?.(new Error("Receiver disconnected"));
+          this.rejectCompletionAck(new Error("Receiver disconnected"));
           this.failTransfer("Receiver disconnected from the session.");
         }
       }),
@@ -446,6 +464,7 @@ export class PeerTransferEngine {
         ) {
           this.aborted = true;
           this.bufferedLowWaiterReject?.(new Error("Peer connection lost"));
+          this.rejectCompletionAck(new Error("Peer connection lost"));
           void this.writeSink?.abort();
           this.writeSink = null;
           this.failTransfer("Peer-to-peer connection lost.");
@@ -583,6 +602,8 @@ export class PeerTransferEngine {
       if (msg.type === "ACCEPT" && this.status === "awaiting-acceptance") {
         this.setStatus("transferring", "Sending file...");
         void this.streamFileChunks(file);
+      } else if (msg.type === "RECEIVED" && this.awaitingCompletionAck) {
+        this.resolveCompletionAck();
       } else if (msg.type === "DECLINE") {
         this.aborted = true;
         this.setStatus("declined", "Receiver declined the file.");
@@ -590,10 +611,12 @@ export class PeerTransferEngine {
       } else if (msg.type === "CANCEL") {
         this.aborted = true;
         this.bufferedLowWaiterReject?.(new Error("Cancelled by receiver"));
+        this.rejectCompletionAck(new Error("Cancelled by receiver"));
         this.setStatus("cancelled", msg.reason ?? "Cancelled by receiver.");
         this.cleanupResources();
       } else if (msg.type === "ERROR") {
         this.aborted = true;
+        this.rejectCompletionAck(new Error(msg.message));
         this.failTransfer(msg.message);
       }
     };
@@ -605,8 +628,13 @@ export class PeerTransferEngine {
         this.status !== "declined" &&
         this.status !== "error"
       ) {
+        if (this.awaitingCompletionAck && dc.bufferedAmount === 0) {
+          this.resolveCompletionAck();
+          return;
+        }
         this.aborted = true;
         this.bufferedLowWaiterReject?.(new Error("DataChannel closed"));
+        this.rejectCompletionAck(new Error("DataChannel closed"));
         this.failTransfer("Transfer channel closed unexpectedly.");
       }
     };
@@ -801,9 +829,13 @@ export class PeerTransferEngine {
         this.incomingMeta.totalChunks,
         true,
       );
+      this.sendControl({ type: "RECEIVED" });
       this.setStatus("completed", "File received successfully.");
       this.callbacks.onComplete?.();
-      this.cleanupResources();
+      this.postAckCleanupTimer = setTimeout(() => {
+        this.postAckCleanupTimer = null;
+        this.cleanupResources();
+      }, 150);
     } catch (err) {
       this.failTransfer(
         err instanceof Error ? err.message : "Failed to finalize saved file.",
@@ -858,6 +890,12 @@ export class PeerTransferEngine {
       });
 
       this.emitProgress(file.size, file.size, totalChunks, totalChunks, true);
+      this.setStatus("transferring", "Waiting for receiver to save file...");
+      await this.waitForCompletionAck(this.dataChannel);
+      if (this.aborted) {
+        return;
+      }
+
       this.setStatus("completed", "File sent directly to peer.");
       this.callbacks.onComplete?.();
       this.cleanupResources();
@@ -891,6 +929,54 @@ export class PeerTransferEngine {
         resolve();
       };
     });
+  }
+
+  private waitForCompletionAck(dc: DataChannelLike): Promise<void> {
+    if (this.aborted) {
+      return Promise.reject(new Error("Transfer aborted"));
+    }
+
+    this.awaitingCompletionAck = true;
+
+    return new Promise<void>((resolve, reject) => {
+      const clearWaiters = () => {
+        this.awaitingCompletionAck = false;
+        this.completionAckResolve = null;
+        this.completionAckReject = null;
+        if (this.completionAckTimer) {
+          clearTimeout(this.completionAckTimer);
+          this.completionAckTimer = null;
+        }
+      };
+
+      this.completionAckResolve = () => {
+        clearWaiters();
+        resolve();
+      };
+
+      this.completionAckReject = (err: Error) => {
+        clearWaiters();
+        reject(err);
+      };
+
+      this.completionAckTimer = setTimeout(() => {
+        if (dc.bufferedAmount === 0) {
+          this.resolveCompletionAck();
+        } else {
+          this.rejectCompletionAck(
+            new Error("Timed out waiting for receiver to finish saving."),
+          );
+        }
+      }, this.completionAckTimeoutMs);
+    });
+  }
+
+  private resolveCompletionAck(): void {
+    this.completionAckResolve?.();
+  }
+
+  private rejectCompletionAck(err: Error): void {
+    this.completionAckReject?.(err);
   }
 
   private sendControl(message: DataChannelControlMessage): void {
@@ -976,6 +1062,7 @@ export class PeerTransferEngine {
   private resetSessionState(): void {
     this.cleanupResources();
     this.aborted = false;
+    this.awaitingCompletionAck = false;
     this.roomId = null;
     this.senderFile = null;
     this.incomingMeta = null;
@@ -989,6 +1076,17 @@ export class PeerTransferEngine {
   }
 
   private cleanupResources(): void {
+    this.awaitingCompletionAck = false;
+    this.completionAckResolve = null;
+    this.completionAckReject = null;
+    if (this.completionAckTimer) {
+      clearTimeout(this.completionAckTimer);
+      this.completionAckTimer = null;
+    }
+    if (this.postAckCleanupTimer) {
+      clearTimeout(this.postAckCleanupTimer);
+      this.postAckCleanupTimer = null;
+    }
     if (this.statsTimer) {
       clearInterval(this.statsTimer);
       this.statsTimer = null;

@@ -25,6 +25,7 @@ export type DataChannelControlMessage =
   | { type: "DECLINE" }
   | { type: "CANCEL"; reason?: string }
   | { type: "COMPLETE"; totalChunks: number; totalBytes: number }
+  | { type: "RECEIVED" }
   | { type: "ERROR"; message: string };
 
 export type FileSizeValidationResult =
@@ -186,6 +187,9 @@ export function parseDataChannelControlMessage(
         totalChunks: parsed.totalChunks,
         totalBytes: parsed.totalBytes,
       };
+
+    case "RECEIVED":
+      return { type: "RECEIVED" };
 
     case "ERROR":
       if (typeof parsed.message !== "string") return null;
