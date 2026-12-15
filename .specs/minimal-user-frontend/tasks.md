@@ -6,7 +6,7 @@
   - Clean `ConnectionBadge.tsx`, `PairingCard.tsx`, and `TransferProgress.tsx` (plain-English status/route labels, plain helper text, 3-cell HUD without `Chunks` row).
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-1.2] Streamline `SenderPage` & `ReceiverPage` + Remove `TransferTelemetryCard`**
+- [x] **[TASK-1.2] Streamline `SenderPage` & `ReceiverPage` + Remove `TransferTelemetryCard`**
   - Update `frontend/src/pages/SenderPage.tsx` and `ReceiverPage.tsx` to remove `TransferTelemetryCard`, technical kickers, and chunk counts, leaving only essential send/receive/pairing/progress UI + compact `Encrypted · Code XXX-XXX` indicator when paired.
   - Delete unused `frontend/src/features/transfer/components/TransferTelemetryCard.tsx`.
   - Run `cd frontend && npm test && npm run lint && npm run build`.

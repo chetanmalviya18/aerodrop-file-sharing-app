@@ -10,7 +10,6 @@ interface TransferProgressProps {
   direction?: "sending" | "receiving";
   progress: TransferProgressSnapshot | null;
   totalBytesFallback?: number;
-  totalChunksFallback?: number;
   onCancel: () => void;
   actionLabel?: string;
 }
