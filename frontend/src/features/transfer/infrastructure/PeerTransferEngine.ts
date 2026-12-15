@@ -10,6 +10,21 @@ import {
   type DataChannelControlMessage,
   type FileMetadataPayload,
 } from "../domain/protocol";
+import {
+  SESSION_SALT_BYTES,
+  assertWebCryptoAvailable,
+  createEcdhIdentity,
+  decryptChunk,
+  deriveSessionSecurity,
+  encryptChunk,
+  fromBase64Url,
+  generateSessionSalt,
+  generateTransferSecret,
+  sealControlPayload,
+  toBase64Url,
+  unsealControlPayload,
+  type EphemeralEcdhIdentity,
+} from "./ChunkCrypto";
 import type { FileWriteSink } from "./FileWriterAdapter";
 import type { SignalingClient } from "./SignalingClient";
 
@@ -36,13 +51,21 @@ export interface TransferProgressSnapshot {
   etaSeconds: number | null;
 }
 
+export interface TransferSecurityInfo {
+  safetyCode: string;
+  hasShareSecret: boolean;
+  algorithm: "AES-256-GCM";
+}
+
 export interface PeerTransferCallbacks {
   onStatusChange?: (status: TransferStatus, detail?: string) => void;
   onRoomCreated?: (info: {
     roomId: string;
     code: string;
     expiresAt: number;
+    shareSecret: string;
   }) => void;
+  onSecurityReady?: (info: TransferSecurityInfo) => void;
   onIncomingFileMeta?: (meta: FileMetadataPayload) => void;
   onProgress?: (progress: TransferProgressSnapshot) => void;
   onConnectionModeChange?: (mode: ConnectionRouteMode) => void;
@@ -185,6 +208,15 @@ export class PeerTransferEngine {
   private receivedChunks = 0;
   private receiverWriteChain: Promise<void> = Promise.resolve();
 
+  private shareSecretB64: string | null = null;
+  private ecdhIdentity: EphemeralEcdhIdentity | null = null;
+  private sessionSalt: Uint8Array | null = null;
+  private aesKey: CryptoKey | null = null;
+  private txCtrlSeq = 0;
+  private rxCtrlSeq = 0;
+  private ctrlSendChain: Promise<void> = Promise.resolve();
+  private ctrlReceiveChain: Promise<void> = Promise.resolve();
+
   private remoteDescriptionSet = false;
   private readonly pendingIceCandidates: RTCIceCandidateInit[] = [];
   private readonly unsubSignaling: Array<() => void> = [];
@@ -234,6 +266,12 @@ export class PeerTransferEngine {
     this.senderFile = file;
 
     try {
+      assertWebCryptoAvailable();
+      this.shareSecretB64 = generateTransferSecret();
+      this.sessionSalt = generateSessionSalt();
+      this.ecdhIdentity = await createEcdhIdentity();
+      if (this.aborted) return;
+
       const iceServers = await this.iceServersProvider();
       if (this.aborted) return;
 
@@ -251,7 +289,10 @@ export class PeerTransferEngine {
     }
   }
 
-  async startReceiver(identifier: string): Promise<void> {
+  async startReceiver(
+    identifier: string,
+    shareSecret?: string | null,
+  ): Promise<void> {
     const trimmed = identifier.trim();
     if (!trimmed) {
       this.failTransfer("Transfer link or pairing code is required.");
@@ -260,8 +301,13 @@ export class PeerTransferEngine {
 
     this.resetSessionState();
     this.role = "receiver";
+    this.shareSecretB64 = shareSecret?.trim() || null;
 
     try {
+      assertWebCryptoAvailable();
+      this.ecdhIdentity = await createEcdhIdentity();
+      if (this.aborted) return;
+
       const iceServers = await this.iceServersProvider();
       if (this.aborted) return;
 
@@ -297,7 +343,7 @@ export class PeerTransferEngine {
     this.transferStartTimeMs = this.now();
     this.lastProgressEmitMs = 0;
     this.lastEmittedPercent = -1;
-    this.setStatus("transferring", "Receiving file...");
+    this.setStatus("transferring", "Receiving verified encrypted stream...");
     this.emitProgress(
       0,
       this.incomingMeta.fileSize,
@@ -305,13 +351,13 @@ export class PeerTransferEngine {
       this.incomingMeta.totalChunks,
       true,
     );
-    this.sendControl({ type: "ACCEPT" });
+    await this.sendControl({ type: "ACCEPT" });
   }
 
   declineIncomingFile(): void {
     if (this.role !== "receiver") return;
     if (this.dataChannel && this.dataChannel.readyState === "open") {
-      this.sendControl({ type: "DECLINE" });
+      void this.sendControl({ type: "DECLINE" });
     }
     this.setStatus("declined", "You declined the incoming file.");
     this.cleanupResources();
@@ -333,7 +379,7 @@ export class PeerTransferEngine {
     this.rejectCompletionAck(new Error(reason));
 
     if (this.dataChannel && this.dataChannel.readyState === "open") {
-      this.sendControl({ type: "CANCEL", reason });
+      await this.sendControl({ type: "CANCEL", reason }).catch(() => undefined);
     }
 
     if (this.writeSink) {
@@ -360,7 +406,10 @@ export class PeerTransferEngine {
     this.unsubSignaling.push(
       this.signaling.on("room-created", (info) => {
         this.roomId = info.roomId;
-        this.callbacks.onRoomCreated?.(info);
+        this.callbacks.onRoomCreated?.({
+          ...info,
+          shareSecret: this.shareSecretB64 ?? "",
+        });
       }),
       this.signaling.on("peer-joined", () => {
         void this.initiateSenderOffer(iceServers);
@@ -582,43 +631,26 @@ export class PeerTransferEngine {
       void this.pollConnectionRouteMode();
       this.startStatsPolling();
 
-      const meta: FileMetadataPayload = {
-        fileName: sanitizeFileName(file.name),
-        fileSize: file.size,
-        mimeType: file.type || "application/octet-stream",
-        chunkSize: CHUNK_SIZE,
-        totalChunks: computeTotalChunks(file.size, CHUNK_SIZE),
-      };
+      if (!this.ecdhIdentity || !this.sessionSalt) {
+        this.failTransfer("Cryptographic identity was not initialized.");
+        return;
+      }
 
-      this.setStatus("awaiting-acceptance", "Waiting for receiver to accept...");
-      this.sendControl({ type: "FILE_META", ...meta });
+      this.setStatus("connecting", "Exchanging end-to-end encryption keys...");
+      void this.sendControl({
+        type: "KEY_EXCHANGE",
+        role: "sender",
+        publicKey: this.ecdhIdentity.publicKeyB64,
+        salt: toBase64Url(this.sessionSalt),
+      });
     };
 
     dc.onmessage = (event) => {
       if (typeof event.data !== "string") return;
-      const msg = parseDataChannelControlMessage(event.data);
-      if (!msg) return;
-
-      if (msg.type === "ACCEPT" && this.status === "awaiting-acceptance") {
-        this.setStatus("transferring", "Sending file...");
-        void this.streamFileChunks(file);
-      } else if (msg.type === "RECEIVED" && this.awaitingCompletionAck) {
-        this.resolveCompletionAck();
-      } else if (msg.type === "DECLINE") {
-        this.aborted = true;
-        this.setStatus("declined", "Receiver declined the file.");
-        this.cleanupResources();
-      } else if (msg.type === "CANCEL") {
-        this.aborted = true;
-        this.bufferedLowWaiterReject?.(new Error("Cancelled by receiver"));
-        this.rejectCompletionAck(new Error("Cancelled by receiver"));
-        this.setStatus("cancelled", msg.reason ?? "Cancelled by receiver.");
-        this.cleanupResources();
-      } else if (msg.type === "ERROR") {
-        this.aborted = true;
-        this.rejectCompletionAck(new Error(msg.message));
-        this.failTransfer(msg.message);
-      }
+      const raw = event.data;
+      this.ctrlReceiveChain = this.ctrlReceiveChain.then(() =>
+        this.processSenderControlFrame(raw, file),
+      );
     };
 
     dc.onclose = () => {
@@ -647,17 +679,30 @@ export class PeerTransferEngine {
     dc.onopen = () => {
       void this.pollConnectionRouteMode();
       this.startStatsPolling();
+
+      if (!this.ecdhIdentity) {
+        this.failTransfer("Cryptographic identity was not initialized.");
+        return;
+      }
+
+      this.setStatus("connecting", "Exchanging end-to-end encryption keys...");
+      void this.sendControl({
+        type: "KEY_EXCHANGE",
+        role: "receiver",
+        publicKey: this.ecdhIdentity.publicKeyB64,
+      });
     };
 
     dc.onmessage = (event) => {
       if (typeof event.data === "string") {
-        const msg = parseDataChannelControlMessage(event.data);
-        if (!msg) return;
-        this.handleReceiverControlMessage(msg);
+        const raw = event.data;
+        this.ctrlReceiveChain = this.ctrlReceiveChain.then(() =>
+          this.processReceiverControlFrame(raw),
+        );
         return;
       }
 
-      void this.handleReceiverBinaryChunk(event.data);
+      this.handleReceiverBinaryChunk(event.data);
     };
 
     dc.onclose = () => {
@@ -675,12 +720,238 @@ export class PeerTransferEngine {
     };
   }
 
+  private async processSenderControlFrame(
+    raw: string,
+    file: File,
+  ): Promise<void> {
+    if (this.aborted) return;
+    const outer = parseDataChannelControlMessage(raw);
+    if (!outer) return;
+
+    if (outer.type === "KEY_EXCHANGE") {
+      if (
+        outer.role !== "receiver" ||
+        this.aesKey !== null ||
+        !this.ecdhIdentity ||
+        !this.sessionSalt
+      ) {
+        this.aborted = true;
+        this.failTransfer("Unexpected or duplicate key exchange frame.");
+        return;
+      }
+
+      try {
+        const security = await deriveSessionSecurity({
+          ownPrivateKey: this.ecdhIdentity.keyPair.privateKey,
+          ownPublicKeyB64: this.ecdhIdentity.publicKeyB64,
+          peerPublicKeyB64: outer.publicKey,
+          sessionSalt: this.sessionSalt,
+          shareSecretB64: this.shareSecretB64,
+        });
+        if (this.aborted) return;
+
+        this.aesKey = security.aesKey;
+        this.callbacks.onSecurityReady?.({
+          safetyCode: security.safetyCode,
+          hasShareSecret: security.hasShareSecret,
+          algorithm: "AES-256-GCM",
+        });
+
+        const meta: FileMetadataPayload = {
+          fileName: sanitizeFileName(file.name),
+          fileSize: file.size,
+          mimeType: file.type || "application/octet-stream",
+          chunkSize: CHUNK_SIZE,
+          totalChunks: computeTotalChunks(file.size, CHUNK_SIZE),
+        };
+
+        this.setStatus(
+          "awaiting-acceptance",
+          "E2EE channel locked · Waiting for receiver to accept...",
+        );
+        await this.sendControl({ type: "FILE_META", ...meta });
+      } catch (err) {
+        if (!this.aborted) {
+          this.aborted = true;
+          this.failTransfer(
+            err instanceof Error
+              ? err.message
+              : "Failed to derive encryption session keys.",
+          );
+        }
+      }
+      return;
+    }
+
+    let msg: DataChannelControlMessage = outer;
+    if (outer.type === "SEALED") {
+      if (!this.aesKey) {
+        this.aborted = true;
+        this.failTransfer("Received sealed control frame before key exchange.");
+        return;
+      }
+      try {
+        const innerJson = await unsealControlPayload(
+          this.aesKey,
+          "receiver",
+          this.rxCtrlSeq,
+          outer,
+        );
+        this.rxCtrlSeq = outer.seq + 1;
+        const inner = parseDataChannelControlMessage(innerJson);
+        if (!inner || inner.type === "SEALED" || inner.type === "KEY_EXCHANGE") {
+          throw new Error("Invalid sealed control payload.");
+        }
+        msg = inner;
+      } catch (err) {
+        if (!this.aborted) {
+          this.aborted = true;
+          this.rejectCompletionAck(
+            err instanceof Error ? err : new Error("Tampered control frame"),
+          );
+          this.failTransfer(
+            err instanceof Error
+              ? err.message
+              : "Control frame integrity check failed.",
+          );
+        }
+        return;
+      }
+    } else if (this.aesKey || (outer.type !== "CANCEL" && outer.type !== "ERROR")) {
+      // Reject unauthenticated plaintext frames once E2EE is established (or for post-handshake opcodes)
+      this.aborted = true;
+      this.failTransfer(
+        "Rejected unauthenticated plaintext control message from peer.",
+      );
+      return;
+    }
+
+    if (msg.type === "ACCEPT" && this.status === "awaiting-acceptance") {
+      this.setStatus("transferring", "Sending AES-256-GCM encrypted chunks...");
+      void this.streamFileChunks(file);
+    } else if (msg.type === "RECEIVED" && this.awaitingCompletionAck) {
+      this.resolveCompletionAck();
+    } else if (msg.type === "DECLINE") {
+      this.aborted = true;
+      this.setStatus("declined", "Receiver declined the file.");
+      this.cleanupResources();
+    } else if (msg.type === "CANCEL") {
+      this.aborted = true;
+      this.bufferedLowWaiterReject?.(new Error("Cancelled by receiver"));
+      this.rejectCompletionAck(new Error("Cancelled by receiver"));
+      this.setStatus("cancelled", msg.reason ?? "Cancelled by receiver.");
+      this.cleanupResources();
+    } else if (msg.type === "ERROR") {
+      this.aborted = true;
+      this.rejectCompletionAck(new Error(msg.message));
+      this.failTransfer(msg.message);
+    }
+  }
+
+  private async processReceiverControlFrame(raw: string): Promise<void> {
+    if (this.aborted) return;
+    const outer = parseDataChannelControlMessage(raw);
+    if (!outer) return;
+
+    if (outer.type === "KEY_EXCHANGE") {
+      if (
+        outer.role !== "sender" ||
+        !outer.salt ||
+        this.aesKey !== null ||
+        !this.ecdhIdentity
+      ) {
+        this.aborted = true;
+        this.failTransfer("Unexpected or invalid key exchange frame.");
+        return;
+      }
+
+      try {
+        const saltBytes = fromBase64Url(outer.salt);
+        if (saltBytes.byteLength !== SESSION_SALT_BYTES) {
+          throw new Error("Invalid session salt length.");
+        }
+        this.sessionSalt = saltBytes;
+
+        const security = await deriveSessionSecurity({
+          ownPrivateKey: this.ecdhIdentity.keyPair.privateKey,
+          ownPublicKeyB64: this.ecdhIdentity.publicKeyB64,
+          peerPublicKeyB64: outer.publicKey,
+          sessionSalt: saltBytes,
+          shareSecretB64: this.shareSecretB64,
+        });
+        if (this.aborted) return;
+
+        this.aesKey = security.aesKey;
+        this.callbacks.onSecurityReady?.({
+          safetyCode: security.safetyCode,
+          hasShareSecret: security.hasShareSecret,
+          algorithm: "AES-256-GCM",
+        });
+      } catch (err) {
+        if (!this.aborted) {
+          this.aborted = true;
+          this.failTransfer(
+            err instanceof Error
+              ? err.message
+              : "Failed to derive encryption session keys.",
+          );
+        }
+      }
+      return;
+    }
+
+    let msg: DataChannelControlMessage = outer;
+    if (outer.type === "SEALED") {
+      if (!this.aesKey) {
+        this.aborted = true;
+        this.failTransfer("Received sealed control frame before key exchange.");
+        return;
+      }
+      try {
+        const innerJson = await unsealControlPayload(
+          this.aesKey,
+          "sender",
+          this.rxCtrlSeq,
+          outer,
+        );
+        this.rxCtrlSeq = outer.seq + 1;
+        const inner = parseDataChannelControlMessage(innerJson);
+        if (!inner || inner.type === "SEALED" || inner.type === "KEY_EXCHANGE") {
+          throw new Error("Invalid sealed control payload.");
+        }
+        msg = inner;
+      } catch (err) {
+        if (!this.aborted) {
+          this.aborted = true;
+          void this.writeSink?.abort();
+          this.writeSink = null;
+          this.failTransfer(
+            err instanceof Error
+              ? err.message
+              : "Control frame integrity verification failed.",
+          );
+        }
+        return;
+      }
+    } else if (this.aesKey || (outer.type !== "CANCEL" && outer.type !== "ERROR")) {
+      this.aborted = true;
+      void this.writeSink?.abort();
+      this.writeSink = null;
+      this.failTransfer(
+        "Rejected unauthenticated plaintext control message from sender.",
+      );
+      return;
+    }
+
+    this.handleReceiverControlMessage(msg);
+  }
+
   private handleReceiverControlMessage(msg: DataChannelControlMessage): void {
     switch (msg.type) {
       case "FILE_META": {
         const validation = validateFileSize(msg.fileSize, MAX_FILE_SIZE_BYTES);
         if (!validation.valid) {
-          this.sendControl({ type: "ERROR", message: validation.reason });
+          void this.sendControl({ type: "ERROR", message: validation.reason });
           this.failTransfer(validation.reason);
           return;
         }
@@ -721,61 +992,85 @@ export class PeerTransferEngine {
     }
   }
 
-  private async handleReceiverBinaryChunk(rawData: unknown): Promise<void> {
+  private handleReceiverBinaryChunk(rawData: unknown): void {
     if (
       this.aborted ||
       this.status !== "transferring" ||
       !this.writeSink ||
-      !this.incomingMeta
+      !this.incomingMeta ||
+      !this.aesKey ||
+      !this.sessionSalt
     ) {
       return;
     }
 
-    let chunkBuffer: ArrayBuffer;
-    if (rawData instanceof ArrayBuffer) {
-      chunkBuffer = rawData;
-    } else if (ArrayBuffer.isView(rawData)) {
-      chunkBuffer = rawData.buffer.slice(
-        rawData.byteOffset,
-        rawData.byteOffset + rawData.byteLength,
-      ) as ArrayBuffer;
-    } else if (typeof Blob !== "undefined" && rawData instanceof Blob) {
-      chunkBuffer = await rawData.arrayBuffer();
-      if (
-        this.aborted ||
-        this.status !== "transferring" ||
-        !this.writeSink ||
-        !this.incomingMeta
-      ) {
+    const activeSink = this.writeSink;
+    const activeKey = this.aesKey;
+    const activeSalt = this.sessionSalt;
+    const incomingMeta = this.incomingMeta;
+
+    // Serialize decryption + index verification + disk write strictly in arrival order
+    this.receiverWriteChain = this.receiverWriteChain.then(async () => {
+      if (this.aborted || this.status !== "transferring" || !this.writeSink) {
         return;
       }
-    } else {
-      return;
-    }
 
-    if (this.receivedBytes + chunkBuffer.byteLength > this.incomingMeta.fileSize) {
-      const errMsg = "Received data exceeds declared file size.";
-      this.sendControl({ type: "ERROR", message: errMsg });
-      await this.writeSink.abort();
-      this.writeSink = null;
-      this.failTransfer(errMsg);
-      return;
-    }
+      let frameBuffer: ArrayBuffer;
+      if (rawData instanceof ArrayBuffer) {
+        frameBuffer = rawData;
+      } else if (ArrayBuffer.isView(rawData)) {
+        frameBuffer = rawData.buffer.slice(
+          rawData.byteOffset,
+          rawData.byteOffset + rawData.byteLength,
+        ) as ArrayBuffer;
+      } else if (typeof Blob !== "undefined" && rawData instanceof Blob) {
+        frameBuffer = await rawData.arrayBuffer();
+        if (this.aborted || this.status !== "transferring" || !this.writeSink) {
+          return;
+        }
+      } else {
+        return;
+      }
 
-    this.receivedBytes += chunkBuffer.byteLength;
-    this.receivedChunks += 1;
-    this.emitProgress(
-      this.receivedBytes,
-      this.incomingMeta.fileSize,
-      this.receivedChunks,
-      this.incomingMeta.totalChunks,
-    );
-
-    const activeSink = this.writeSink;
-    this.receiverWriteChain = this.receiverWriteChain.then(async () => {
-      if (this.aborted) return;
+      let plaintext: ArrayBuffer;
       try {
-        await activeSink.write(chunkBuffer);
+        plaintext = await decryptChunk(
+          activeKey,
+          activeSalt,
+          this.receivedChunks,
+          frameBuffer,
+        );
+      } catch (err) {
+        if (!this.aborted) {
+          this.aborted = true;
+          const errMsg =
+            err instanceof Error
+              ? err.message
+              : "Chunk integrity verification failed.";
+          await this.sendControl({ type: "ERROR", message: errMsg }).catch(
+            () => undefined,
+          );
+          await activeSink.abort().catch(() => undefined);
+          this.writeSink = null;
+          this.failTransfer(errMsg);
+        }
+        return;
+      }
+
+      if (this.receivedBytes + plaintext.byteLength > incomingMeta.fileSize) {
+        const errMsg = "Received data exceeds declared file size.";
+        await this.sendControl({ type: "ERROR", message: errMsg }).catch(
+          () => undefined,
+        );
+        this.aborted = true;
+        await activeSink.abort().catch(() => undefined);
+        this.writeSink = null;
+        this.failTransfer(errMsg);
+        return;
+      }
+
+      try {
+        await activeSink.write(plaintext);
       } catch (err) {
         if (!this.aborted) {
           this.aborted = true;
@@ -785,7 +1080,17 @@ export class PeerTransferEngine {
             err instanceof Error ? err.message : "Failed to write file chunk.",
           );
         }
+        return;
       }
+
+      this.receivedBytes += plaintext.byteLength;
+      this.receivedChunks += 1;
+      this.emitProgress(
+        this.receivedBytes,
+        incomingMeta.fileSize,
+        this.receivedChunks,
+        incomingMeta.totalChunks,
+      );
     });
   }
 
@@ -829,8 +1134,8 @@ export class PeerTransferEngine {
         this.incomingMeta.totalChunks,
         true,
       );
-      this.sendControl({ type: "RECEIVED" });
-      this.setStatus("completed", "File received successfully.");
+      await this.sendControl({ type: "RECEIVED" });
+      this.setStatus("completed", "File verified and saved successfully.");
       this.callbacks.onComplete?.();
       this.postAckCleanupTimer = setTimeout(() => {
         this.postAckCleanupTimer = null;
@@ -844,7 +1149,7 @@ export class PeerTransferEngine {
   }
 
   private async streamFileChunks(file: File): Promise<void> {
-    if (!this.dataChannel) return;
+    if (!this.dataChannel || !this.aesKey || !this.sessionSalt) return;
 
     const totalChunks = computeTotalChunks(file.size, CHUNK_SIZE);
     let sentChunks = 0;
@@ -869,12 +1174,18 @@ export class PeerTransferEngine {
 
         const end = Math.min(offset + CHUNK_SIZE, file.size);
         const buffer = await file.slice(offset, end).arrayBuffer();
+        const encryptedFrame = await encryptChunk(
+          this.aesKey,
+          this.sessionSalt,
+          sentChunks,
+          buffer,
+        );
 
         if (this.aborted || this.dataChannel.readyState !== "open") {
           return;
         }
 
-        this.dataChannel.send(buffer);
+        this.dataChannel.send(encryptedFrame);
         sentChunks += 1;
         this.emitProgress(end, file.size, sentChunks, totalChunks);
       }
@@ -883,7 +1194,7 @@ export class PeerTransferEngine {
         return;
       }
 
-      this.sendControl({
+      await this.sendControl({
         type: "COMPLETE",
         totalChunks,
         totalBytes: file.size,
@@ -979,11 +1290,37 @@ export class PeerTransferEngine {
     this.completionAckReject?.(err);
   }
 
-  private sendControl(message: DataChannelControlMessage): void {
-    if (!this.dataChannel || this.dataChannel.readyState !== "open") {
-      return;
-    }
-    this.dataChannel.send(JSON.stringify(message));
+  private sendControl(message: DataChannelControlMessage): Promise<void> {
+    this.ctrlSendChain = this.ctrlSendChain.then(async () => {
+      if (!this.dataChannel || this.dataChannel.readyState !== "open") {
+        return;
+      }
+
+      if (message.type === "KEY_EXCHANGE") {
+        this.dataChannel.send(JSON.stringify(message));
+        return;
+      }
+
+      if (this.aesKey && this.role) {
+        const seq = this.txCtrlSeq++;
+        const sealed = await sealControlPayload(
+          this.aesKey,
+          this.role,
+          seq,
+          JSON.stringify(message),
+        );
+        if (this.dataChannel && this.dataChannel.readyState === "open") {
+          this.dataChannel.send(JSON.stringify({ type: "SEALED", ...sealed }));
+        }
+        return;
+      }
+
+      if (message.type === "CANCEL" || message.type === "ERROR") {
+        this.dataChannel.send(JSON.stringify(message));
+      }
+    });
+
+    return this.ctrlSendChain;
   }
 
   private emitProgress(
@@ -1069,6 +1406,14 @@ export class PeerTransferEngine {
     this.receivedBytes = 0;
     this.receivedChunks = 0;
     this.receiverWriteChain = Promise.resolve();
+    this.shareSecretB64 = null;
+    this.ecdhIdentity = null;
+    this.sessionSalt = null;
+    this.aesKey = null;
+    this.txCtrlSeq = 0;
+    this.rxCtrlSeq = 0;
+    this.ctrlSendChain = Promise.resolve();
+    this.ctrlReceiveChain = Promise.resolve();
     this.lastProgressEmitMs = 0;
     this.lastEmittedPercent = -1;
     this.remoteDescriptionSet = false;

@@ -5,7 +5,7 @@
   - Extend `frontend/src/features/transfer/domain/protocol.ts` with `KEY_EXCHANGE` and `SEALED` control message types and strict validation.
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-1.2] Wire E2EE Handshake & Per-Chunk Verification into `PeerTransferEngine.ts`**
+- [x] **[TASK-1.2] Wire E2EE Handshake & Per-Chunk Verification into `PeerTransferEngine.ts`**
   - Update `PeerTransferEngine` to enforce `assertWebCryptoAvailable()`, run ephemeral ECDH + optional `#k` PSK handshake over `KEY_EXCHANGE`, seal post-handshake control messages via `SEALED`, encrypt every 64 KB slice with `encryptChunk`, and serially decrypt/verify/sequence-check every received frame before `FileWriteSink.write()`.
   - Fail closed and abort `FileWriteSink` on any integrity tag failure, chunk index mismatch, or PSK mismatch.
   - Verify `cd frontend && npm run lint && npm run build`.
