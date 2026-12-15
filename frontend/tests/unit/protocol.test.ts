@@ -11,7 +11,7 @@ import {
 } from "../../src/features/transfer/domain/protocol";
 
 describe("P2P Transfer Protocol", () => {
-  describe("validateFileSize (1 GB limit)", () => {
+  describe("validateFileSize (2 GB limit)", () => {
     it("rejects 0-byte, negative, and non-integer sizes", () => {
       expect(validateFileSize(0).valid).toBe(false);
       expect(validateFileSize(-10).valid).toBe(false);
@@ -19,16 +19,24 @@ describe("P2P Transfer Protocol", () => {
       expect(validateFileSize(Number.NaN).valid).toBe(false);
     });
 
-    it("accepts 1 byte and exact 1 GB boundary (1,073,741,824 bytes)", () => {
+    it("accepts 1 byte and exact 2 GB boundary (2,147,483,648 bytes)", () => {
       expect(validateFileSize(1)).toEqual({ valid: true });
       expect(validateFileSize(MAX_FILE_SIZE_BYTES)).toEqual({ valid: true });
     });
 
-    it("rejects files larger than 1 GB by 1 byte", () => {
+    it("rejects files larger than 2 GB by 1 byte", () => {
       const res = validateFileSize(MAX_FILE_SIZE_BYTES + 1);
       expect(res.valid).toBe(false);
       if (!res.valid) {
-        expect(res.reason).toContain("1 GB");
+        expect(res.reason).toContain("2 GB");
+      }
+    });
+
+    it("formats custom server-configured limit labels accurately", () => {
+      const customRes = validateFileSize(20 * 1024 * 1024, 10 * 1024 * 1024);
+      expect(customRes.valid).toBe(false);
+      if (!customRes.valid) {
+        expect(customRes.reason).toContain("10 MB");
       }
     });
   });
@@ -39,7 +47,7 @@ describe("P2P Transfer Protocol", () => {
       expect(computeTotalChunks(1)).toBe(1);
       expect(computeTotalChunks(CHUNK_SIZE)).toBe(1);
       expect(computeTotalChunks(CHUNK_SIZE + 1)).toBe(2);
-      expect(computeTotalChunks(MAX_FILE_SIZE_BYTES)).toBe(16384);
+      expect(computeTotalChunks(MAX_FILE_SIZE_BYTES)).toBe(32768);
     });
   });
 

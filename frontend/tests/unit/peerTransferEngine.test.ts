@@ -21,6 +21,19 @@ import {
   type WebSocketLike,
 } from "../../src/features/transfer/infrastructure/SignalingClient";
 
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 2000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() > deadline) {
+      throw new Error("Timed out waiting for engine condition.");
+    }
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
 class MockWs implements WebSocketLike {
   readyState = 0;
   sent: Array<Record<string, unknown>> = [];
@@ -197,7 +210,7 @@ describe("FileWriterAdapter", () => {
 });
 
 describe("PeerTransferEngine", () => {
-  it("rejects files larger than 1 GB before creating a signaling room", async () => {
+  it("rejects files larger than 2 GB before creating a signaling room", async () => {
     const ws = new MockWs();
     const signaling = new SignalingClient({
       wsUrl: "ws://localhost:2000/ws",
@@ -220,7 +233,7 @@ describe("PeerTransferEngine", () => {
     await engine.startSender(oversizedFile);
 
     expect(onError).toHaveBeenCalledWith(
-      "File exceeds the maximum 1 GB P2P transfer limit.",
+      "File exceeds the maximum 2 GB P2P transfer limit.",
     );
     expect(ws.sent).toHaveLength(0);
     expect(engine.currentStatus).toBe("error");
@@ -308,7 +321,11 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(
+      () =>
+        senderEngine.currentStatus === "awaiting-acceptance" &&
+        receiverEngine.currentStatus === "awaiting-acceptance",
+    );
 
     expect(receivedMetaName).toBe("demo-video.bin");
     expect(senderEngine.currentStatus).toBe("awaiting-acceptance");
@@ -327,12 +344,16 @@ describe("PeerTransferEngine", () => {
     );
 
     await receiverEngine.acceptIncomingFile(sink);
-    await new Promise((r) => setTimeout(r, 25));
+    await waitFor(() => senderEngine.currentStatus === "transferring");
     expect(senderEngine.currentStatus).toBe("transferring");
 
     // Release backpressure so remaining chunks stream to completion
     senderDc.triggerLowWater();
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(
+      () =>
+        senderEngine.currentStatus === "completed" &&
+        receiverEngine.currentStatus === "completed",
+    );
 
     expect(onSenderComplete).toHaveBeenCalledTimes(1);
     expect(onReceiverComplete).toHaveBeenCalledTimes(1);
@@ -400,10 +421,14 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(
+      () =>
+        senderEngine.currentStatus === "awaiting-acceptance" &&
+        receiverEngine.currentStatus === "awaiting-acceptance",
+    );
 
     await senderEngine.cancel("Stopped by sender");
-    await new Promise((r) => setTimeout(r, 25));
+    await waitFor(() => receiverEngine.currentStatus === "cancelled");
     expect(senderEngine.currentStatus).toBe("cancelled");
     expect(receiverEngine.currentStatus).toBe("cancelled");
   });
@@ -484,7 +509,11 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(
+      () =>
+        senderEngine.currentStatus === "awaiting-acceptance" &&
+        receiverEngine.currentStatus === "awaiting-acceptance",
+    );
 
     const writtenChunks: number[] = [];
     const slowWritable: FileSystemWritableLike = {
@@ -497,7 +526,11 @@ describe("PeerTransferEngine", () => {
     };
 
     await receiverEngine.acceptIncomingFile(createFileSystemSink(slowWritable));
-    await new Promise((r) => setTimeout(r, 160));
+    await waitFor(
+      () =>
+        receiverEngine.currentStatus === "completed" &&
+        senderEngine.currentStatus === "completed",
+    );
 
     expect(receiverSnapshots[0]).toEqual({
       bytesTransferred: 0,
@@ -576,7 +609,11 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(
+      () =>
+        senderEngine.currentStatus === "awaiting-acceptance" &&
+        receiverEngine.currentStatus === "awaiting-acceptance",
+    );
 
     let resolveClose!: () => void;
     const closePromise = new Promise<void>((resolve) => {
@@ -592,7 +629,7 @@ describe("PeerTransferEngine", () => {
     await receiverEngine.acceptIncomingFile(
       createFileSystemSink(slowCloseWritable),
     );
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => vi.mocked(slowCloseWritable.close).mock.calls.length === 1);
 
     // Before receiver finishes saving to disk, sender MUST keep channel & signaling room open
     expect(senderEngine.currentStatus).toBe("transferring");
@@ -602,7 +639,11 @@ describe("PeerTransferEngine", () => {
 
     // Finish disk close on receiver -> triggers RECEIVED ACK -> sender completes & leaves
     resolveClose();
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(
+      () =>
+        receiverEngine.currentStatus === "completed" &&
+        senderEngine.currentStatus === "completed",
+    );
 
     expect(onReceiverComplete).toHaveBeenCalledTimes(1);
     expect(onSenderComplete).toHaveBeenCalledTimes(1);
@@ -679,7 +720,11 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(
+      () =>
+        senderEngine.currentStatus === "awaiting-acceptance" &&
+        receiverEngine.currentStatus === "awaiting-acceptance",
+    );
 
     const writable: FileSystemWritableLike = {
       write: vi.fn(async () => {}),
@@ -688,7 +733,7 @@ describe("PeerTransferEngine", () => {
     };
 
     await receiverEngine.acceptIncomingFile(createFileSystemSink(writable));
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(() => receiverEngine.currentStatus === "error");
 
     expect(tampered).toBe(true);
     expect(writable.write).not.toHaveBeenCalled();
@@ -767,7 +812,7 @@ describe("PeerTransferEngine", () => {
     receiverPc.ondatachannel?.({ channel: receiverDc });
     receiverDc.onopen?.(new Event("open"));
     senderDc.onopen?.(new Event("open"));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(() => receiverEngine.currentStatus === "error");
 
     expect(senderSecCodes[0]).not.toBe(receiverSecCodes[0]);
     expect(receiverEngine.currentStatus).toBe("error");

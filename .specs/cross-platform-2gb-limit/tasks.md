@@ -17,6 +17,6 @@
   - Update `AppShell.tsx`, `FileDropzone.tsx`, `TransferTelemetryCard.tsx`, `SenderPage.tsx`, and `ReceiverPage.tsx` to display the dynamic formatted limit (`2 GB` default) and enable `useWakeLock` during active transfers.
   - Verify `cd frontend && npm run lint && npm run build`.
 
-- [ ] **[TASK-2.1] Update Tests & Run Full Cross-Stack Verification**
+- [x] **[TASK-2.1] Update Tests & Run Full Cross-Stack Verification**
   - Update `2 GB` (`32768` chunks) + dynamic-limit tests in `frontend/tests/unit/protocol.test.ts`, `bundle.test.ts`, and `peerTransferEngine.test.ts`.
   - Run `npm test`, `npm run lint`, and `npm run build` across `backend/main-server`, `frontend`, and `admin`.

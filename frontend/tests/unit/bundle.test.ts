@@ -56,7 +56,7 @@ describe("Bundle & Folder Domain Helpers", () => {
     }
   });
 
-  it("derives archive name from single root folder and enforces 1 GB limit", () => {
+  it("derives archive name from single root folder and enforces 2 GB limit", () => {
     const img = new File([new Uint8Array(500)], "a.jpg");
     const vid = new File([new Uint8Array(700)], "b.mp4");
 
@@ -82,7 +82,7 @@ describe("Bundle & Folder Domain Helpers", () => {
     ]);
     expect(overRes.ok).toBe(false);
     if (!overRes.ok) {
-      expect(overRes.reason).toContain("1 GB");
+      expect(overRes.reason).toContain("2 GB");
     }
   });
 
